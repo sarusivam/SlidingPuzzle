@@ -8,7 +8,7 @@
 body{margin:0;min-height:100svh;display:grid;place-items:center;background:#f7f6f2;color:#282a26;font:16px/1.5 system-ui,sans-serif;padding:32px 20px}
 main{width:min(100%,460px)}
 header{margin-bottom:24px}
-h1{font:650 clamp(36px,8vw,52px)/1.04 system-ui,sans-serif;letter-spacing:-.06em;margin:0 0 12px}
+h1{color:#a6292d;font:650 clamp(36px,8vw,52px)/1.04 system-ui,sans-serif;letter-spacing:-.06em;margin:0 0 12px}
 p{margin:0}
 .controls{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:12px}
 #moves{font-variant-numeric:tabular-nums;font-weight:700}
@@ -33,8 +33,7 @@ button:focus-visible{outline:3px solid #943b27;outline-offset:2px}
 .medium{--card:#f5df9d;--ink:#554315}
 .hard{--card:#f0c0a6;--ink:#662c1f}
 .extra{--card:#e1d5ed;--ink:#4b2e61}
-.game-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}
-#level{border-radius:100px;background:var(--card);color:var(--ink);padding:5px 11px;font-size:14px;font-weight:700}
+.game-heading{margin-bottom:16px}
 .actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}
 .controls button,#back{font-size:14px;padding:6px 11px}
 #moves{white-space:nowrap}
@@ -62,7 +61,7 @@ button:focus-visible{outline:3px solid #943b27;outline-offset:2px}
     </div>
   </section>
   <section id="game" aria-label="Play Tile Shift" hidden>
-    <div class="game-heading"><button id="back" type="button">← Difficulties</button><span id="level"></span></div>
+    <div class="game-heading"><button id="back" type="button">← Difficulties</button></div>
     <div class="controls">
       <span id="moves">0 moves</span>
       <div class="actions">
@@ -97,7 +96,6 @@ const game = document.querySelector('#game');
 const results = document.querySelector('#results');
 const resultTitle = document.querySelector('#result-title');
 const intro = document.querySelector('#intro');
-const level = document.querySelector('#level');
 const back = document.querySelector('#back');
 const sound = document.querySelector('#sound');
 const instructions = status.textContent;
@@ -199,7 +197,7 @@ function showResults(duration) {
   document.querySelector('#optimal').textContent = optimalMoves;
   document.querySelector('#used').textContent = moves;
   document.querySelector('#elapsed').textContent = minutes + ':' + String(seconds % 60).padStart(2, '0');
-  intro.textContent = level.textContent;
+  intro.hidden = true;
   game.hidden = true;
   results.hidden = false;
   resultTitle.focus();
@@ -291,8 +289,6 @@ home.querySelectorAll('button').forEach(button => {
     solution = Array.from({ length: width ** 2 }, (_, index) => (index + 1) % (width ** 2));
     board.style.setProperty('--width', width);
     board.setAttribute('aria-label', `${width} by ${width} sliding puzzle`);
-    level.className = button.classList[1];
-    level.textContent = button.querySelector('strong').textContent + ` · ${width} × ${width}`;
     instructionsForBoard();
     home.hidden = true;
     game.hidden = false;
@@ -302,6 +298,7 @@ home.querySelectorAll('button').forEach(button => {
 });
 
 function instructionsForBoard() {
+  intro.hidden = false;
   intro.textContent = `Put tiles 1–${solution.length - 1} in order, with the gap at the bottom right.`;
 }
 
@@ -310,6 +307,7 @@ function showHome() {
   results.hidden = true;
   game.hidden = true;
   home.hidden = false;
+  intro.hidden = false;
   intro.textContent = homeIntro;
   selected.focus();
 }
