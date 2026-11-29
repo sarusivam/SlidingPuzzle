@@ -200,8 +200,8 @@ button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
     <table class="statistics-table" aria-label="Solve statistics by board size">
       <thead>
         <tr>
-          <th scope="col">Board</th><th scope="col">Solves</th><th scope="col">100% solves</th>
-          <th scope="col">Fastest</th><th scope="col">Fastest 100%</th>
+          <th scope="col">Board</th><th scope="col">Solves</th><th scope="col">Accurate solves</th>
+          <th scope="col">Fastest</th>
         </tr>
       </thead>
       <tbody id="statistics-rows"></tbody>
@@ -800,7 +800,6 @@ function readStatistics() {
       solves,
       perfect: Math.min(solves, count(entry?.perfect)),
       fastest: validTime(entry?.fastest),
-      fastestPerfect: validTime(entry?.fastestPerfect),
     }];
   }));
   return { sizes, fastestDaily: validTime(saved?.fastestDaily) };
@@ -812,7 +811,6 @@ function recordSolve(duration) {
   row.fastest = Math.min(row.fastest ?? Infinity, duration);
   if (moves === optimalMoves) {
     row.perfect++;
-    row.fastestPerfect = Math.min(row.fastestPerfect ?? Infinity, duration);
   }
   if (dailyDate) {
     solveStatistics.fastestDaily = Math.min(solveStatistics.fastestDaily ?? Infinity, duration);
@@ -827,13 +825,13 @@ function recordSolve(duration) {
 function showStatistics() {
   const time = duration => duration === null ? '—' : `${(duration / 1000).toFixed(2)} s`;
   statisticsRows.replaceChildren(...boardSizes.map(size => {
-    const { solves, perfect, fastest, fastestPerfect } = solveStatistics.sizes[size];
+    const { solves, perfect, fastest } = solveStatistics.sizes[size];
     const row = document.createElement('tr');
     const label = document.createElement('th');
     label.scope = 'row';
     label.textContent = `${size}×${size}`;
     row.append(label);
-    for (const value of [solves, perfect, time(fastest), time(fastestPerfect)]) {
+    for (const value of [solves, perfect, time(fastest)]) {
       const cell = document.createElement('td');
       cell.textContent = value;
       row.append(cell);
