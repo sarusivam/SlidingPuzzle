@@ -8,7 +8,11 @@
 body{margin:0;min-height:100svh;display:grid;place-items:center;background:#f7f6f2;color:#282a26;font:16px/1.5 system-ui,sans-serif;padding:32px 20px}
 main{width:min(100%,460px)}
 header{margin-bottom:24px}
-h1{color:#a6292d;font:650 clamp(36px,8vw,52px)/1.04 system-ui,sans-serif;letter-spacing:-.06em;margin:0 0 12px}
+h1[data-size="2"]{color:#286137}
+h1[data-size="3"]{color:#805600}
+h1[data-size="4"]{color:#a6292d}
+h1[data-size="5"]{color:#633988}
+h1{color:#000;font:650 clamp(36px,8vw,52px)/1.04 system-ui,sans-serif;letter-spacing:-.06em;margin:0 0 12px}
 p{margin:0}
 .controls{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:12px}
 #moves{font-variant-numeric:tabular-nums;font-weight:700}
@@ -95,6 +99,7 @@ const home = document.querySelector('#home');
 const game = document.querySelector('#game');
 const results = document.querySelector('#results');
 const resultTitle = document.querySelector('#result-title');
+const title = document.querySelector('h1');
 const intro = document.querySelector('#intro');
 const back = document.querySelector('#back');
 const sound = document.querySelector('#sound');
@@ -105,44 +110,51 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const shuffleSteps = { 2: 4, 3: 16, 4: 22, 5: 28 };
 const minimumDistance = { 2: 3, 3: 8, 4: 13, 5: 18 };
 let width, solution, tiles, moves, won, selected;
-let audio, noise, optimalMoves, startedAt, resultTimeout;
+let audio, woodSlide, optimalMoves, startedAt, resultTimeout;
 let soundEnabled = true;
+const slideDuration = 130;
 
 function playSlide() {
   const Audio = window.AudioContext || window.webkitAudioContext;
   if (!soundEnabled || !Audio) return;
   audio ??= new Audio();
   if (audio.state === 'suspended') audio.resume().catch(() => {});
-  const now = audio.currentTime;
-  if (!noise) {
-    noise = audio.createBuffer(1, Math.ceil(audio.sampleRate * 0.12), audio.sampleRate);
-    const samples = noise.getChannelData(0);
-    for (let index = 0; index < samples.length; index++) samples[index] = Math.random() * 2 - 1;
-  }
-  const scrape = audio.createBufferSource();
-  scrape.buffer = noise;
-  const filter = audio.createBiquadFilter();
-  filter.type = 'lowpass';
-  filter.frequency.setValueAtTime(950, now);
-  filter.frequency.exponentialRampToValueAtTime(340, now + 0.1);
-  const sweep = audio.createGain();
-  sweep.gain.setValueAtTime(0, now);
-  sweep.gain.linearRampToValueAtTime(0.20, now + 0.025);
-  sweep.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
-  scrape.connect(filter).connect(sweep).connect(audio.destination);
-  scrape.start(now);
+  if (!woodSlide) {
+    const rate = audio.sampleRate;
+    const slideSeconds = slideDuration / 1000;
+    const contact = slideSeconds - 0.012;
+    woodSlide = audio.createBuffer(1, Math.ceil(rate * (slideSeconds + 0.065)), rate);
+    const samples = woodSlide.getChannelData(0);
+    let grain = 0;
+    let rumble = 0;
 
-  const snap = audio.createOscillator();
-  const impact = audio.createGain();
-  const landing = now + (reducedMotion.matches ? 0 : 0.11);
-  snap.frequency.setValueAtTime(320, landing);
-  snap.frequency.exponentialRampToValueAtTime(135, landing + 0.038);
-  impact.gain.setValueAtTime(0, landing);
-  impact.gain.linearRampToValueAtTime(0.19, landing + 0.005);
-  impact.gain.exponentialRampToValueAtTime(0.001, landing + 0.055);
-  snap.connect(impact).connect(audio.destination);
-  snap.start(landing);
-  snap.stop(landing + 0.06);
+    for (let index = 0; index < samples.length; index++) {
+      const time = index / rate;
+      const noise = Math.random() * 2 - 1;
+      grain += (noise - grain) * (1 - Math.exp(-6500 / rate));
+      rumble += (noise - rumble) * (1 - Math.exp(-1150 / rate));
+
+      // Uneven friction gives the sliding block its dry, textured scrape.
+      const progress = Math.min(1, time / slideSeconds);
+      const friction = Math.sin(Math.PI * progress) *
+        (0.76 + 0.16 * Math.sin(2 * Math.PI * 56 * time) + 0.08 * Math.sin(2 * Math.PI * 91 * time));
+      const scrape = (0.50 * (grain - rumble) + 0.27 * rumble) * friction;
+
+      // Three quickly damped resonances give the landing a short wooden knock.
+      const age = Math.max(0, time - contact);
+      const knock = Math.exp(-90 * age) * (
+        0.16 * Math.sin(2 * Math.PI * 310 * age) +
+        0.12 * Math.sin(2 * Math.PI * 740 * age) +
+        0.07 * Math.sin(2 * Math.PI * 1270 * age)
+      );
+      samples[index] = scrape + knock;
+    }
+  }
+
+  const block = audio.createBufferSource();
+  block.buffer = woodSlide;
+  block.connect(audio.destination);
+  block.start();
 }
 
 function neighbors(index) {
@@ -250,7 +262,7 @@ function move(index) {
     moved.animate([
       { transform: `translate(${x}px, ${y}px)`, zIndex: 1 },
       { transform: 'translate(0, 0)', zIndex: 1 },
-    ], { duration: 130, easing: 'cubic-bezier(.2,.75,.35,1)' });
+    ], { duration: slideDuration, easing: 'cubic-bezier(.2,.75,.35,1)' });
   }
   playSlide();
   if (won) {
@@ -286,6 +298,7 @@ home.querySelectorAll('button').forEach(button => {
   button.addEventListener('click', () => {
     selected = button;
     width = Number(button.dataset.size);
+    title.dataset.size = button.dataset.size;
     solution = Array.from({ length: width ** 2 }, (_, index) => (index + 1) % (width ** 2));
     board.style.setProperty('--width', width);
     board.setAttribute('aria-label', `${width} by ${width} sliding puzzle`);
@@ -303,6 +316,7 @@ function instructionsForBoard() {
 }
 
 function showHome() {
+  delete title.dataset.size;
   clearTimeout(resultTimeout);
   results.hidden = true;
   game.hidden = true;
