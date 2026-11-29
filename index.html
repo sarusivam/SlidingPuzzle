@@ -144,6 +144,25 @@ button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
   .loading-tile:nth-of-type(2){transform:translateY(var(--step))}
   .loading-tile:nth-of-type(3){transform:translate(var(--step),var(--step))}
 }
+#daily{
+  width:100%;min-height:54px;display:flex;justify-content:space-between;align-items:center;gap:10px;
+  border:1px solid var(--border);border-radius:100px;padding:10px 15px;background:var(--board);
+  color:#fff;font-weight:650;text-align:left;
+}
+#daily:hover{filter:brightness(1.16)}
+#daily small{font-size:13px;font-weight:500;text-align:right}
+.daily-note{margin:0 0 16px;color:var(--muted);font-size:14px}
+@media (min-width:560px) and (max-height:560px){
+  body{padding-block:12px}
+  main:has(#game:not([hidden])){width:min(100%,680px)}
+  main:has(#game:not([hidden])) header{margin-bottom:12px}
+  main:has(#game:not([hidden])) h1{font-size:36px}
+  #game:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 20px;align-content:start}
+  #game .game-heading,#game .controls,#game #status{grid-column:1;margin:0}
+  #game #board{grid-column:2;grid-row:1/span 4;width:min(55vw,calc(100svh - 112px),460px)}
+  #game .game-heading{flex-wrap:wrap}
+  #game .tile{font-size:clamp(14px,calc(24cqw / var(--width)),33px)}
+}
 </style>
 <main>
   <header>
@@ -154,6 +173,7 @@ button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
     <p id="intro">Slide the tiles into order. Choose a difficulty to start.</p>
   </header>
   <section id="home" aria-label="Choose a difficulty">
+    <button id="daily" type="button"><span>Daily Puzzle</span><small id="daily-home-best">3 × 3 picture</small></button>
     <div class="difficulties">
       <button class="difficulty easy" data-size="3" type="button"><strong>Easy</strong><span>3 × 3</span></button>
       <button class="difficulty medium" data-size="4" type="button"><strong>Medium</strong><span>4 × 4</span></button>
@@ -189,6 +209,7 @@ button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
       <div><dt>Your moves</dt><dd id="used"></dd></div>
       <div><dt>Time</dt><dd id="elapsed"></dd></div>
     </dl>
+    <p class="daily-note" id="daily-result" hidden></p>
     <p class="results-note">Accuracy is the fewest possible moves divided by your moves.</p>
     <div class="result-actions">
       <button id="again" type="button">Play again</button>
@@ -233,6 +254,10 @@ const game = document.querySelector('#game');
 const loading = document.querySelector('#loading');
 const results = document.querySelector('#results');
 const resultTitle = document.querySelector('#result-title');
+const dailyButton = document.querySelector('#daily');
+const dailyHomeBest = document.querySelector('#daily-home-best');
+const dailyResult = document.querySelector('#daily-result');
+const shuffle = document.querySelector('#shuffle');
 const title = document.querySelector('h1');
 const intro = document.querySelector('#intro');
 const back = document.querySelector('#back');
@@ -257,6 +282,7 @@ const artwork = [
 const themes = ['Default', 'Forest', 'Ocean', 'Midnight'];
 const preferenceKey = 'tile-shift-settings';
 const rotationKey = 'tile-shift-artwork-rotation';
+const dailyBestKey = 'tile-shift-daily-best';
 const instructions = status.textContent;
 const homeIntro = intro.textContent;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -264,6 +290,7 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const shuffleSteps = { 3: 16, 4: 22, 5: 28, 6: 32 };
 const minimumDistance = { 3: 8, 4: 13, 5: 18, 6: 23 };
 let width, solution, tiles, moves, won, selected;
+let dailyDate = null;
 let optimalMoves, startedAt, resultTimeout;
 let tileElements, touchTap;
 let ignoreClicksUntil = 0;
@@ -275,22 +302,22 @@ let themeIndex = 0;
 
 // Trimmed and sped-up CC0 recording by sophiehall3535: https://freesound.org/s/245924/
 const woodRecording = `
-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
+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
@@ -485,6 +512,12 @@ function showResults(duration) {
   document.querySelector('#optimal').textContent = optimalMoves;
   document.querySelector('#used').textContent = moves;
   document.querySelector('#elapsed').textContent = minutes + ':' + String(seconds % 60).padStart(2, '0');
+  dailyResult.hidden = !dailyDate;
+  if (dailyDate) {
+    const best = saveDailyBest(duration);
+    const medal = moves === optimalMoves ? 'Gold · ' : '';
+    dailyResult.textContent = `${medal}Daily Puzzle · Best: ${best.moves} moves`;
+  }
   intro.hidden = true;
   game.hidden = true;
   results.hidden = false;
@@ -524,7 +557,7 @@ function render() {
     cell.className = 'tile';
     cell.textContent = tile;
     cell.dataset.tile = tile;
-    if (puzzleMode === 'picture') {
+    if (dailyDate || puzzleMode === 'picture') {
       const position = tile - 1;
       const step = 100 / (width - 1);
       cell.style.setProperty('--tile-x', `${(position % width) * step}%`);
@@ -622,8 +655,10 @@ function nextArtwork() {
 async function loadArtwork() {
   delete board.dataset.picture;
   openPreview.hidden = true;
-  if (puzzleMode !== 'picture') return true;
-  const { file, alt } = nextArtwork();
+  if (!dailyDate && puzzleMode !== 'picture') return true;
+  const { file, alt } = dailyDate
+    ? artwork[dayNumber(dailyDate) % artwork.length]
+    : nextArtwork();
   referenceImage.alt = alt;
   referenceImage.src = `images/${file}.webp`;
   try {
@@ -639,16 +674,21 @@ async function loadArtwork() {
 
 openPreview.addEventListener('click', () => preview.showModal());
 
-function generatePuzzle(solution, size, depth, minimum) {
+function generatePuzzle(solution, size, depth, minimum, seed) {
+  // A seeded shuffle gives every player the same daily board in every browser.
+  const random = seed === null || seed === undefined ? Math.random : () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
   let tiles, optimalMoves;
   do {
     tiles = [...solution];
     let gap = tiles.indexOf(0);
     let previous = -1;
-    const steps = depth + Math.floor(Math.random() * 4);
+    const steps = depth + Math.floor(random() * 4);
     for (let step = 0; step < steps; step++) {
       const choices = neighbors(gap, size).filter(index => index !== previous);
-      const next = choices[Math.floor(Math.random() * choices.length)];
+      const next = choices[Math.floor(random() * choices.length)];
       [tiles[gap], tiles[next]] = [tiles[next], tiles[gap]];
       previous = gap;
       gap = next;
@@ -659,7 +699,7 @@ function generatePuzzle(solution, size, depth, minimum) {
 }
 
 async function preparePuzzle() {
-  const inputs = [solution, width, shuffleSteps[width], minimumDistance[width]];
+  const inputs = [solution, width, shuffleSteps[width], minimumDistance[width], dailyDate ? dayNumber(dailyDate) : null];
   let worker, url;
   try {
     const script = `${neighbors}
@@ -696,33 +736,78 @@ async function newPuzzle() {
   ({ tiles, optimalMoves } = puzzle);
   moves = 0;
   won = false;
-  instructionsForBoard(pictureReady && puzzleMode === 'picture');
+  instructionsForBoard(pictureReady && (dailyDate || puzzleMode === 'picture'));
   status.textContent = pictureReady ? instructions : 'The picture could not load. You can still solve this puzzle with numbers.';
   render();
   loading.hidden = true;
   game.hidden = false;
+  if (audioContext?.state === 'running') warmSound();
   startedAt = performance.now();
   back.focus();
 }
 
-home.querySelectorAll('button').forEach(button => {
-  button.addEventListener('click', () => {
-    warmSound();
-    selected = button;
-    width = Number(button.dataset.size);
-    title.dataset.size = button.dataset.size;
-    solution = Array.from({ length: width ** 2 }, (_, index) => (index + 1) % (width ** 2));
-    board.style.setProperty('--width', width);
-    board.setAttribute('aria-label', `${width} by ${width} sliding puzzle`);
-    home.hidden = true;
-    openSettings.hidden = true;
-    newPuzzle();
-  });
+function today() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function dayNumber(date) {
+  return Math.floor(Date.parse(date) / 86400000);
+}
+
+function readDailyBest(date) {
+  try {
+    const best = JSON.parse(localStorage.getItem(dailyBestKey));
+    if (best?.date === date && Number.isFinite(best.moves) && Number.isFinite(best.duration)) return best;
+  } catch {
+    // A daily puzzle is available even when storage is unavailable.
+  }
+  return null;
+}
+
+function saveDailyBest(duration) {
+  const previous = readDailyBest(dailyDate);
+  if (previous && (previous.moves < moves || (previous.moves === moves && previous.duration <= duration))) return previous;
+  const best = { date: dailyDate, moves, duration };
+  try {
+    localStorage.setItem(dailyBestKey, JSON.stringify(best));
+  } catch {
+    // The current result remains visible without persistent storage.
+  }
+  return best;
+}
+
+function refreshDailyButton() {
+  const best = readDailyBest(today());
+  dailyHomeBest.textContent = best ? `Best: ${best.moves} moves` : '3 × 3 picture';
+}
+
+function startPuzzle(button, size, date = null) {
+  if (!loading.hidden) return;
+  warmSound();
+  selected = button;
+  dailyDate = date;
+  width = size;
+  title.dataset.size = size;
+  solution = Array.from({ length: width ** 2 }, (_, index) => (index + 1) % (width ** 2));
+  board.style.setProperty('--width', width);
+  board.setAttribute('aria-label', `${width} by ${width} sliding puzzle`);
+  shuffle.textContent = dailyDate ? 'Restart daily' : 'New puzzle';
+  home.hidden = true;
+  openSettings.hidden = true;
+  newPuzzle();
+}
+
+home.querySelectorAll('.difficulty').forEach(button => {
+  button.addEventListener('click', () => startPuzzle(button, Number(button.dataset.size)));
 });
+dailyButton.addEventListener('click', () => startPuzzle(dailyButton, 3, today()));
+refreshDailyButton();
 
 function instructionsForBoard(isPicture) {
   intro.hidden = false;
-  intro.textContent = isPicture
+  intro.textContent = dailyDate && isPicture
+    ? `Daily Puzzle · ${dailyDate} (UTC). Rebuild the picture.`
+    : isPicture
     ? 'Rebuild the picture with the empty square at the bottom right.'
     : `Put tiles 1–${solution.length - 1} in order, with the gap at the bottom right.`;
 }
@@ -736,6 +821,7 @@ function showHome() {
   openSettings.hidden = false;
   intro.hidden = false;
   intro.textContent = homeIntro;
+  refreshDailyButton();
   selected.focus();
 }
 
@@ -805,7 +891,7 @@ mode.addEventListener('change', () => {
   saveSettings();
 });
 
-document.querySelector('#shuffle').addEventListener('click', newPuzzle);
+shuffle.addEventListener('click', newPuzzle);
 document.addEventListener('keydown', event => {
   const offsets = { ArrowUp: width, ArrowDown: -width, ArrowLeft: 1, ArrowRight: -1 };
   if (game.hidden || settings.open || preview.open || !Object.hasOwn(offsets, event.key) || event.ctrlKey || event.metaKey || event.altKey) return;
