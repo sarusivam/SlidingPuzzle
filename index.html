@@ -108,6 +108,11 @@ button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
   background-image:var(--art);background-size:calc(var(--width) * 100%) calc(var(--width) * 100%);
   background-position:var(--tile-x) var(--tile-y);color:transparent;
 }
+@keyframes slide-tile{
+  from{transform:translate(var(--slide-x),var(--slide-y))}
+  to{transform:translate(0,0)}
+}
+.tile.sliding{z-index:1;animation:slide-tile 100ms cubic-bezier(.2,.75,.35,1)}
 </style>
 <main>
   <header>
@@ -219,7 +224,6 @@ let soundEnabled = true;
 let puzzleMode = 'picture';
 let artworkIndex = -1;
 let themeIndex = 0;
-const slideDuration = 100;
 
 // Trimmed CC0 recording by sophiehall3535: https://freesound.org/s/245924/
 const woodRecording = `
@@ -301,37 +305,51 @@ let audioContext, woodBuffer, woodVolume, fallbackAudio;
 
 function prepareSound() {
   if (!soundEnabled) return;
-  const Audio = window.AudioContext || window.webkitAudioContext;
-  if (!Audio) return;
-  if (!audioContext) {
-    audioContext = new Audio({ latencyHint: 'interactive' });
-    const wav = Uint8Array.from(atob(woodRecording), char => char.charCodeAt(0));
-    const view = new DataView(wav.buffer);
-    // The embedded clip is mono, 16-bit PCM with a 44-byte WAV header.
-    woodBuffer = audioContext.createBuffer(1, view.getUint32(40, true) / 2, view.getUint32(24, true));
-    const samples = woodBuffer.getChannelData(0);
-    for (let index = 0; index < samples.length; index++) {
-      samples[index] = view.getInt16(44 + index * 2, true) / 32768;
+  try {
+    const AudioEngine = window.AudioContext || window.webkitAudioContext;
+    if (!audioContext && AudioEngine) {
+      const context = new AudioEngine({ latencyHint: 'interactive' });
+      const wav = Uint8Array.from(atob(woodRecording), char => char.charCodeAt(0));
+      const view = new DataView(wav.buffer);
+      // The embedded clip is mono, 16-bit PCM with a 44-byte WAV header.
+      const buffer = context.createBuffer(1, view.getUint32(40, true) / 2, view.getUint32(24, true));
+      const samples = buffer.getChannelData(0);
+      for (let index = 0; index < samples.length; index++) {
+        samples[index] = view.getInt16(44 + index * 2, true) / 32768;
+      }
+      const volume = context.createGain();
+      volume.connect(context.destination);
+      audioContext = context;
+      woodBuffer = buffer;
+      woodVolume = volume;
     }
-    woodVolume = audioContext.createGain();
-    woodVolume.connect(audioContext.destination);
+    if (audioContext && audioContext.state !== 'running') audioContext.resume().catch(() => {});
+  } catch {
+    // Audio can be unavailable or interrupted on a phone.
   }
-  if (audioContext.state !== 'running') audioContext.resume().catch(() => {});
 }
 
 function playSlide() {
   if (!soundEnabled) return;
   if (!audioContext || audioContext.state !== 'running') prepareSound();
   if (audioContext) {
-    const slide = audioContext.createBufferSource();
-    slide.buffer = woodBuffer;
-    slide.connect(woodVolume);
-    slide.start();
-    return;
+    try {
+      const slide = audioContext.createBufferSource();
+      slide.buffer = woodBuffer;
+      slide.connect(woodVolume);
+      slide.start();
+      return;
+    } catch {
+      // Try the media element if the audio engine rejects playback.
+    }
   }
-  fallbackAudio ??= new Audio('data:audio/wav;base64,' + woodRecording);
-  fallbackAudio.currentTime = 0;
-  fallbackAudio.play().catch(() => {});
+  try {
+    fallbackAudio ??= new Audio('data:audio/wav;base64,' + woodRecording);
+    fallbackAudio.currentTime = 0;
+    fallbackAudio.play().catch(() => {});
+  } catch {
+    // A failed sound must leave the puzzle playable.
+  }
 }
 
 function neighbors(index) {
@@ -421,48 +439,29 @@ function render(focusTile) {
       cell.style.setProperty('--tile-y', `${Math.floor(position / width) * step}%`);
     }
     cell.dataset.movable = !won && available.includes(index);
-    let touchStart;
-    let touchHandled = false;
-    cell.addEventListener('pointerdown', event => {
-      touchHandled = false;
-      if (event.pointerType === 'touch' && event.isPrimary) touchStart = event;
-    });
-    cell.addEventListener('pointercancel', () => { touchStart = undefined; });
-    cell.addEventListener('pointerup', event => {
-      if (!touchStart || event.pointerId !== touchStart.pointerId) return;
-      const distance = Math.hypot(event.clientX - touchStart.clientX, event.clientY - touchStart.clientY);
-      touchStart = undefined;
-      touchHandled = true;
-      if (distance <= 10) move(index);
-    });
-    cell.addEventListener('click', event => {
-      if (event.detail === 0 || !touchHandled) move(index);
-    });
+    cell.addEventListener('click', () => move(index));
     return cell;
   }));
-  if (focusTile) board.querySelector('[data-tile="' + focusTile + '"]').focus();
+  if (focusTile) board.querySelector('[data-tile="' + focusTile + '"]').focus({ preventScroll: true });
   counter.textContent = moves + (moves === 1 ? ' move' : ' moves');
 }
 
 function move(index) {
   const gap = tiles.indexOf(0);
   if (won || board.hasAttribute('aria-busy') || !neighbors(gap).includes(index)) return;
-  playSlide();
   const focusTile = board.contains(document.activeElement) ? document.activeElement.dataset.tile : null;
   const origin = board.children[index].getBoundingClientRect();
   swap(gap, index);
   moves++;
   won = isSolved();
+  playSlide();
   render(focusTile);
   const moved = board.children[gap];
-  if (!reducedMotion.matches && moved.animate) {
+  if (!reducedMotion.matches) {
     const destination = moved.getBoundingClientRect();
-    const x = origin.left - destination.left;
-    const y = origin.top - destination.top;
-    moved.animate([
-      { transform: `translate(${x}px, ${y}px)`, zIndex: 1 },
-      { transform: 'translate(0, 0)', zIndex: 1 },
-    ], { duration: slideDuration, easing: 'cubic-bezier(.2,.75,.35,1)' });
+    moved.style.setProperty('--slide-x', `${origin.left - destination.left}px`);
+    moved.style.setProperty('--slide-y', `${origin.top - destination.top}px`);
+    moved.classList.add('sliding');
   }
   if (won) {
     const duration = performance.now() - startedAt;
