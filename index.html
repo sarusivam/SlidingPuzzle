@@ -103,7 +103,6 @@ button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .game-heading{display:flex;justify-content:space-between;gap:10px}
 #preview{width:min(440px,calc(100% - 32px))}
 #picture-reference{display:block;width:100%;height:auto;aspect-ratio:1;border-radius:6px;object-fit:cover}
-#board[aria-busy="true"] .tile{visibility:hidden}
 #board[data-picture] .tile{
   background-image:var(--art);background-size:calc(var(--width) * 100%) calc(var(--width) * 100%);
   background-position:var(--tile-x) var(--tile-y);color:transparent;
@@ -113,6 +112,38 @@ button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
   to{z-index:1;transform:translate(0,0)}
 }
 .tile.sliding{animation:slide-tile 100ms cubic-bezier(.2,.75,.35,1)}
+#loading{text-align:center;padding:24px 0 8px}
+.loading-board{
+  --tile-size:42px;--step:49px;
+  position:relative;width:107px;height:107px;margin:0 auto 16px;
+  border-radius:10px;background:var(--board);
+}
+.loading-slot,.loading-tile{
+  position:absolute;top:8px;left:8px;width:var(--tile-size);height:var(--tile-size);border-radius:5px;
+}
+.loading-slot{background:var(--empty)}
+.loading-slot:nth-child(2){transform:translateX(var(--step))}
+.loading-slot:nth-child(3){transform:translate(var(--step),var(--step))}
+.loading-slot:nth-child(4){transform:translateY(var(--step))}
+.loading-tile{
+  display:grid;place-items:center;background:var(--tile);color:var(--tile-text);
+  font-weight:700;box-shadow:inset 0 -2px #0002;
+  animation:loading-cycle 3.6s ease-in-out infinite;
+}
+.loading-tile:nth-of-type(2){animation-delay:-2.4s}
+.loading-tile:nth-of-type(3){animation-delay:-1.2s}
+@keyframes loading-cycle{
+  0%{transform:translate(0,0)}
+  4.5%,25%{transform:translateX(var(--step))}
+  29.5%,50%{transform:translate(var(--step),var(--step))}
+  54.5%,75%{transform:translateY(var(--step))}
+  79.5%,100%{transform:translate(0,0)}
+}
+@media(prefers-reduced-motion:reduce){
+  .loading-tile{animation:none}
+  .loading-tile:nth-of-type(2){transform:translateY(var(--step))}
+  .loading-tile:nth-of-type(3){transform:translate(var(--step),var(--step))}
+}
 </style>
 <main>
   <header>
@@ -129,6 +160,14 @@ button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
       <button class="difficulty hard" data-size="5" type="button"><strong>Hard</strong><span>5 × 5</span></button>
       <button class="difficulty extra" data-size="6" type="button"><strong>Extra Hard</strong><span>6 × 6</span></button>
     </div>
+  </section>
+  <section id="loading" tabindex="-1" aria-label="Preparing puzzle" hidden>
+    <div class="loading-board" aria-hidden="true">
+      <div class="loading-slot"></div><div class="loading-slot"></div>
+      <div class="loading-slot"></div><div class="loading-slot"></div>
+      <span class="loading-tile">1</span><span class="loading-tile">2</span><span class="loading-tile">3</span>
+    </div>
+    <p role="status">Preparing your puzzle…</p>
   </section>
   <section id="game" aria-label="Play Tile Shift" hidden>
     <div class="game-heading">
@@ -191,6 +230,7 @@ const counter = document.querySelector('#moves');
 const status = document.querySelector('#status');
 const home = document.querySelector('#home');
 const game = document.querySelector('#game');
+const loading = document.querySelector('#loading');
 const results = document.querySelector('#results');
 const resultTitle = document.querySelector('#result-title');
 const title = document.querySelector('h1');
@@ -346,23 +386,22 @@ function playSlide() {
   }
 }
 
-function neighbors(index) {
+function neighbors(index, size = width) {
   return [
-    index % width > 0 ? index - 1 : -1,
-    index % width < width - 1 ? index + 1 : -1,
-    index - width,
-    index + width,
-  ].filter(position => position >= 0 && position < solution.length);
+    index % size > 0 ? index - 1 : -1,
+    index % size < size - 1 ? index + 1 : -1,
+    index - size,
+    index + size,
+  ].filter(position => position >= 0 && position < size ** 2);
 }
 
-function shortestSolution() {
+function shortestSolution(tiles, size) {
   const positions = tiles.slice();
-  const cells = positions.map((_, index) => neighbors(index));
-  const distance = solution.map(tile => positions.map((_, index) => {
-    const goal = tile - 1;
-    return Math.abs(index % width - goal % width) +
-      Math.abs(Math.floor(index / width) - Math.floor(goal / width));
-  }));
+  const cells = positions.map((_, index) => neighbors(index, size));
+  const distance = positions.map((_, goal) => positions.map((_, index) =>
+    Math.abs(index % size - goal % size) +
+      Math.abs(Math.floor(index / size) - Math.floor(goal / size))
+  ));
   const initial = positions.reduce((sum, tile, index) => sum + (tile ? distance[tile - 1][index] : 0), 0);
 
   // Manhattan distance never overestimates. Search in increasing cost bounds.
@@ -487,7 +526,7 @@ board.addEventListener('click', event => {
 
 function move(index) {
   const gap = tiles.indexOf(0);
-  if (won || board.hasAttribute('aria-busy') || !neighbors(gap).includes(index)) return;
+  if (won || !neighbors(gap).includes(index)) return;
   const moved = tileElements[tiles[index]];
   const animate = !reducedMotion.matches;
   playSlide();
@@ -509,60 +548,92 @@ function move(index) {
   }
 }
 
-function loadArtwork() {
+async function loadArtwork() {
   delete board.dataset.picture;
   openPreview.hidden = true;
-  board.removeAttribute('aria-busy');
-  if (puzzleMode !== 'picture') return;
-  board.setAttribute('aria-busy', 'true');
-  // Pick a different picture from the previous round.
+  if (puzzleMode !== 'picture') return true;
   const offset = 1 + Math.floor(Math.random() * (artwork.length - (artworkIndex < 0 ? 0 : 1)));
   artworkIndex = (artworkIndex + offset) % artwork.length;
   const { file, alt } = artwork[artworkIndex];
   referenceImage.alt = alt;
   referenceImage.src = `images/${file}.webp`;
-  board.style.setProperty('--art', `url("images/${file}.webp")`);
+  try {
+    await referenceImage.decode();
+    board.style.setProperty('--art', `url("images/${file}.webp")`);
+    board.dataset.picture = '';
+    openPreview.hidden = false;
+    return true;
+  } catch {
+    return false;
+  }
 }
 
-referenceImage.addEventListener('load', () => {
-  if (puzzleMode !== 'picture' || !board.hasAttribute('aria-busy')) return;
-  board.dataset.picture = '';
-  board.removeAttribute('aria-busy');
-  openPreview.hidden = false;
-  status.textContent = instructions;
-  startedAt = performance.now();
-});
-referenceImage.addEventListener('error', () => {
-  if (!board.hasAttribute('aria-busy')) return;
-  board.removeAttribute('aria-busy');
-  intro.textContent = `Put tiles 1–${solution.length - 1} in order, with the gap at the bottom right.`;
-  status.textContent = 'The picture could not load. You can still solve this puzzle with numbers.';
-  startedAt = performance.now();
-});
 openPreview.addEventListener('click', () => preview.showModal());
 
-function newPuzzle() {
-  clearTimeout(resultTimeout);
-  loadArtwork();
+function generatePuzzle(solution, size, depth, minimum) {
+  let tiles, optimalMoves;
   do {
     tiles = [...solution];
     let gap = tiles.indexOf(0);
     let previous = -1;
-    const steps = shuffleSteps[width] + Math.floor(Math.random() * 4);
+    const steps = depth + Math.floor(Math.random() * 4);
     for (let step = 0; step < steps; step++) {
-      const choices = neighbors(gap).filter(index => index !== previous);
+      const choices = neighbors(gap, size).filter(index => index !== previous);
       const next = choices[Math.floor(Math.random() * choices.length)];
-      swap(gap, next);
+      [tiles[gap], tiles[next]] = [tiles[next], tiles[gap]];
       previous = gap;
       gap = next;
     }
-    optimalMoves = shortestSolution();
-  } while (optimalMoves < minimumDistance[width]);
+    optimalMoves = shortestSolution(tiles, size);
+  } while (optimalMoves < minimum);
+  return { tiles, optimalMoves };
+}
+
+async function preparePuzzle() {
+  const inputs = [solution, width, shuffleSteps[width], minimumDistance[width]];
+  let worker, url;
+  try {
+    const script = `${neighbors}
+${shortestSolution}
+${generatePuzzle}
+
+      self.onmessage = event => self.postMessage(generatePuzzle(...event.data));`;
+    url = URL.createObjectURL(new Blob([script], { type: 'text/javascript' }));
+    worker = new Worker(url);
+    return await new Promise((resolve, reject) => {
+      worker.onmessage = event => resolve(event.data);
+      worker.onerror = reject;
+      worker.postMessage(inputs);
+    });
+  } catch {
+    // Give the loading screen time to paint if workers are unavailable.
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    return generatePuzzle(...inputs);
+  } finally {
+    worker?.terminate();
+    if (url) URL.revokeObjectURL(url);
+  }
+}
+
+async function newPuzzle() {
+  if (!loading.hidden) return;
+  clearTimeout(resultTimeout);
+  game.hidden = true;
+  results.hidden = true;
+  intro.hidden = true;
+  loading.hidden = false;
+  loading.focus();
+  const [puzzle, pictureReady] = await Promise.all([preparePuzzle(), loadArtwork()]);
+  ({ tiles, optimalMoves } = puzzle);
   moves = 0;
   won = false;
-  status.textContent = puzzleMode === 'picture' ? 'Loading picture…' : instructions;
+  instructionsForBoard(pictureReady && puzzleMode === 'picture');
+  status.textContent = pictureReady ? instructions : 'The picture could not load. You can still solve this puzzle with numbers.';
   render();
+  loading.hidden = true;
+  game.hidden = false;
   startedAt = performance.now();
+  back.focus();
 }
 
 home.querySelectorAll('button').forEach(button => {
@@ -574,24 +645,20 @@ home.querySelectorAll('button').forEach(button => {
     solution = Array.from({ length: width ** 2 }, (_, index) => (index + 1) % (width ** 2));
     board.style.setProperty('--width', width);
     board.setAttribute('aria-label', `${width} by ${width} sliding puzzle`);
-    instructionsForBoard();
     home.hidden = true;
     openSettings.hidden = true;
-    game.hidden = false;
     newPuzzle();
-    back.focus();
   });
 });
 
-function instructionsForBoard() {
+function instructionsForBoard(isPicture) {
   intro.hidden = false;
-  intro.textContent = puzzleMode === 'picture'
+  intro.textContent = isPicture
     ? 'Rebuild the picture with the empty square at the bottom right.'
     : `Put tiles 1–${solution.length - 1} in order, with the gap at the bottom right.`;
 }
 
 function showHome() {
-  board.removeAttribute('aria-busy');
   delete title.dataset.size;
   clearTimeout(resultTimeout);
   results.hidden = true;
@@ -605,13 +672,7 @@ function showHome() {
 
 back.addEventListener('click', showHome);
 document.querySelector('#result-back').addEventListener('click', showHome);
-document.querySelector('#again').addEventListener('click', () => {
-  results.hidden = true;
-  game.hidden = false;
-  instructionsForBoard();
-  newPuzzle();
-  back.focus();
-});
+document.querySelector('#again').addEventListener('click', newPuzzle);
 
 function updateSettings() {
   mode.value = puzzleMode;
