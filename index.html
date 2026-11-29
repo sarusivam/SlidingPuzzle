@@ -335,7 +335,8 @@ vP+8/7D/t//C/8f/xf+//7r/uP+7/7z/tv+n/6P/p/+k/5f/mP+o/7n/wP+5/7j/u/+4/7r/vP+4/7j/
 /+j/6//q/+f/5v/n/+v/7v/v/+z/6f/o/+r/7v/x//T/9f/0//L/8//y//H/8P/w//D/8v/0//f/+v/6//r/+v/5//r/+v/6//n/
 +f/4//j/+P/6//3//v8AAAAAAAABAAEAAQABAAAAAAAAAAAAAAAAAAAA
 `.replace(/\s/g, '');
-let audioContext, woodBuffer, woodVolume, fallbackAudio;
+let audioContext, woodBuffer, woodVolume, fallbackAudio, audioWarmup;
+let soundRequest = 0;
 
 function prepareSound() {
   if (!soundEnabled) return;
@@ -353,32 +354,73 @@ function prepareSound() {
       }
       const volume = context.createGain();
       volume.connect(context.destination);
+      audioWarmup = context.createBuffer(1, Math.ceil(context.sampleRate * 0.12), context.sampleRate);
       audioContext = context;
       woodBuffer = buffer;
       woodVolume = volume;
     }
-    if (audioContext && audioContext.state !== 'running') audioContext.resume().catch(() => {});
+    if (audioContext) {
+      if (audioContext.state !== 'running') return audioContext.resume().catch(() => {});
+      return;
+    }
   } catch {
-    // Audio can be unavailable or interrupted on a phone.
+    // Fall back to a preloaded media element if Web Audio is unavailable.
+  }
+  try {
+    if (!fallbackAudio) {
+      fallbackAudio = new Audio('data:audio/wav;base64,' + woodRecording);
+      fallbackAudio.preload = 'auto';
+    }
+  } catch {
+    // Sound is optional.
+  }
+}
+
+function playBuffer(buffer) {
+  try {
+    const source = audioContext.createBufferSource();
+    source.buffer = buffer;
+    source.connect(woodVolume);
+    source.start();
+  } catch {
+    // A failed sound must leave the puzzle playable.
+  }
+}
+
+function warmSound() {
+  if (!soundEnabled) return;
+  const resumed = prepareSound();
+  if (audioContext?.state === 'running') {
+    playBuffer(audioWarmup);
+  } else {
+    resumed?.then(() => {
+      if (soundEnabled && audioContext.state === 'running') playBuffer(audioWarmup);
+    });
   }
 }
 
 function playSlide() {
   if (!soundEnabled) return;
-  if (!audioContext || audioContext.state !== 'running') prepareSound();
-  if (audioContext) {
-    try {
-      const slide = audioContext.createBufferSource();
-      slide.buffer = woodBuffer;
-      slide.connect(woodVolume);
-      slide.start();
-      return;
-    } catch {
-      // Try the media element if the audio engine rejects playback.
-    }
+  const request = ++soundRequest;
+  if (audioContext?.state === 'running') {
+    playBuffer(woodBuffer);
+    return;
   }
+
+  const requestedAt = performance.now();
+  const resumed = prepareSound();
+  if (audioContext) {
+    const playIfCurrent = () => {
+      if (soundEnabled && request === soundRequest && audioContext.state === 'running' &&
+          performance.now() - requestedAt <= 45) playBuffer(woodBuffer);
+    };
+    if (resumed) resumed.then(playIfCurrent);
+    else playIfCurrent();
+    return;
+  }
+
   try {
-    fallbackAudio ??= new Audio('data:audio/wav;base64,' + woodRecording);
+    if (!fallbackAudio) return;
     fallbackAudio.currentTime = 0;
     fallbackAudio.play().catch(() => {});
   } catch {
@@ -494,6 +536,7 @@ board.addEventListener('touchstart', event => {
   if (!cell || event.touches.length !== 1) return;
   const { identifier, clientX, clientY } = event.changedTouches[0];
   touchTap = { cell, identifier, clientX, clientY };
+  if (cell.dataset.movable === 'true') warmSound();
 }, { passive: true });
 
 board.addEventListener('touchcancel', () => { touchTap = undefined; });
@@ -638,7 +681,7 @@ async function newPuzzle() {
 
 home.querySelectorAll('button').forEach(button => {
   button.addEventListener('click', () => {
-    prepareSound();
+    warmSound();
     selected = button;
     width = Number(button.dataset.size);
     title.dataset.size = button.dataset.size;
@@ -707,7 +750,8 @@ function saveSettings() {
 openSettings.addEventListener('click', () => settings.showModal());
 sound.addEventListener('click', () => {
   soundEnabled = !soundEnabled;
-  if (soundEnabled) prepareSound();
+  if (soundEnabled) warmSound();
+  else soundRequest++;
   if (woodVolume) woodVolume.gain.value = Number(soundEnabled);
   if (!soundEnabled) fallbackAudio?.pause();
   saveSettings();
