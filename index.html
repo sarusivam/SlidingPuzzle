@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tile Shift</title>
+<title>Tile Glide</title>
 <style>
 *{box-sizing:border-box}
 /* Shared colors let settings update the menu, board, and results together. */
@@ -182,7 +182,7 @@ button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 <main>
   <header>
     <div class="title-row">
-      <h1>Tile Shift</h1>
+      <h1>Tile Glide</h1>
       <button id="open-settings" type="button" aria-haspopup="dialog"><span aria-hidden="true">⚙︎</span> Settings</button>
     </div>
     <p id="intro">Slide the tiles into order. Choose a difficulty to start.</p>
@@ -224,7 +224,7 @@ button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
     </div>
     <p role="status">Preparing your puzzle…</p>
   </section>
-  <section id="game" aria-label="Play Tile Shift" hidden>
+  <section id="game" aria-label="Play Tile Glide" hidden>
     <div class="game-heading">
       <button id="back" type="button">← Home</button>
       <button class="settings-button" id="open-preview" type="button" aria-haspopup="dialog" hidden>Preview image</button>
@@ -319,10 +319,10 @@ const artwork = [
   { file: 'bookshop', alt: 'A bookshop with tall shelves, an emerald ladder, and patterned rugs' },
 ];
 const themes = ['Default', 'Forest', 'Ocean', 'Midnight'];
-const preferenceKey = 'tile-shift-settings';
-const rotationKey = 'tile-shift-artwork-rotation';
-const dailyBestKey = 'tile-shift-daily-best-4x4';
-const statisticsKey = 'tile-shift-statistics';
+const preferenceKey = 'tile-glide-settings';
+const rotationKey = 'tile-glide-artwork-rotation';
+const dailyBestKey = 'tile-glide-daily-best-4x4';
+const statisticsKey = 'tile-glide-statistics';
 const dailySize = 4;
 const boardSizes = [3, 4, 5, 6];
 const instructions = status.textContent;
@@ -334,6 +334,16 @@ const minimumDistance = { 3: 8, 4: 13, 5: 18, 6: 23 };
 let width, solution, tiles, moves, won, selected;
 let dailyDate = null;
 let dailyBest;
+// Keep saves from the previous title when the game is updated on the same browser.
+for (const key of [preferenceKey, rotationKey, dailyBestKey, statisticsKey]) {
+  try {
+    if (localStorage.getItem(key) !== null) continue;
+    const previous = localStorage.getItem(key.replace('tile-glide-', 'tile-shift-'));
+    if (previous !== null) localStorage.setItem(key, previous);
+  } catch {
+    // Storage can be unavailable in embedded or private sessions.
+  }
+}
 const solveStatistics = readStatistics();
 let optimalMoves, startedAt, resultTimeout;
 let tileElements, touchTap;
