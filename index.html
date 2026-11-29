@@ -5,55 +5,92 @@
 <title>Tile Shift</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;min-height:100svh;display:grid;place-items:center;background:#f7f6f2;color:#282a26;font:16px/1.5 system-ui,sans-serif;padding:32px 20px}
+/* Shared colors let settings update the menu, board, and results together. */
+:root{
+  --paper:#f7f6f2;--text:#282a26;--title:#000;--border:#6b7360;--hover:#e5e7d6;--line:#d7d8d0;
+  --board:#333932;--tile:#f0eadc;--tile-text:#293329;--empty:#18261e;--slot:#718473;
+  --focus:#943b27;--status:#485443;--muted:#4f564b;
+  --easy-title:#286137;--medium-title:#805600;--hard-title:#a6292d;--extra-title:#633988;
+}
+:root[data-theme="forest"]{
+  --paper:#eaf0e3;--text:#243827;--title:#213d2a;--border:#657c62;--hover:#d6e4cf;--line:#c3d4bd;
+  --board:#314c38;--tile:#e0ebcb;--tile-text:#223b28;--empty:#223529;--slot:#89a280;
+  --focus:#744525;--status:#435847;--muted:#435847;
+}
+:root[data-theme="ocean"]{
+  --paper:#eaf4f8;--text:#203746;--title:#153b53;--border:#5e7e8c;--hover:#d7e8ef;--line:#c1d8e1;
+  --board:#284e65;--tile:#d9edf6;--tile-text:#1e3a4d;--empty:#183748;--slot:#739aad;
+  --focus:#375a92;--status:#415c6d;--muted:#415c6d;
+}
+:root[data-theme="midnight"]{
+  color-scheme:dark;
+  --paper:#20232e;--text:#eeeef4;--title:#f7f7fc;--border:#80869e;--hover:#373d51;--line:#454b60;
+  --board:#34394d;--tile:#c9cae3;--tile-text:#252a40;--empty:#1b1e2a;--slot:#848ba8;
+  --focus:#f4c58f;--status:#c5c8d8;--muted:#c5c8d8;
+  --easy-title:#a8d8ac;--medium-title:#f1cd82;--hard-title:#ffa49c;--extra-title:#d8b5fa;
+}
+body{margin:0;min-height:100svh;display:grid;place-items:center;background:var(--paper);color:var(--text);font:16px/1.5 system-ui,sans-serif;padding:32px 20px}
 main{width:min(100%,460px);container-type:inline-size}
 header{margin-bottom:24px}
-h1[data-size="3"]{color:#286137}
-h1[data-size="4"]{color:#805600}
-h1[data-size="5"]{color:#a6292d}
-h1[data-size="6"]{color:#633988}
-h1{color:#000;font:650 clamp(36px,8vw,52px)/1.04 system-ui,sans-serif;letter-spacing:-.06em;margin:0 0 12px}
+h1[data-size="3"]{color:var(--easy-title)}
+h1[data-size="4"]{color:var(--medium-title)}
+h1[data-size="5"]{color:var(--hard-title)}
+h1[data-size="6"]{color:var(--extra-title)}
+h1{color:var(--title);font:650 clamp(36px,8vw,52px)/1.04 system-ui,sans-serif;letter-spacing:-.06em;margin:0 0 12px}
 p{margin:0}
 .controls{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:12px}
 #moves{font-variant-numeric:tabular-nums;font-weight:700}
 button{cursor:pointer;font:inherit}
-.controls button,#back{background:none;border:1px solid #6b7360;border-radius:100px;padding:7px 16px;color:inherit;font-weight:650}
-.controls button:hover,#back:hover{background:#e5e7d6}
-#board{display:grid;grid-template-columns:repeat(var(--width),minmax(0,1fr));gap:clamp(5px,2vw,10px);border-radius:10px;background:#333932;padding:clamp(10px,3vw,18px);touch-action:manipulation}
+.controls button,#back{background:none;border:1px solid var(--border);border-radius:100px;padding:7px 16px;color:inherit;font-weight:650}
+.controls button:hover,#back:hover{background:var(--hover)}
+#board{display:grid;grid-template-columns:repeat(var(--width),minmax(0,1fr));gap:clamp(5px,2vw,10px);border-radius:10px;background:var(--board);padding:clamp(10px,3vw,18px);touch-action:manipulation}
 .tile,.empty{aspect-ratio:1;min-width:0;border-radius:5px}
-.tile{border:0;background:#f0eadc;color:#293329;font:600 clamp(14px,calc(42cqw / var(--width)),36px)/1 system-ui,sans-serif;box-shadow:inset 0 -2px #0002}
+.tile{border:0;background:var(--tile);color:var(--tile-text);font:600 clamp(14px,calc(42cqw / var(--width)),36px)/1 system-ui,sans-serif;box-shadow:inset 0 -2px #0002}
 .tile[data-movable="true"]:hover{filter:brightness(1.12)}
-.empty{background:#18261e;box-shadow:inset 0 2px 5px #0004;outline:1px dashed #718473;outline-offset:-6px}
-button:focus-visible{outline:3px solid #943b27;outline-offset:2px}
-#status{min-height:24px;margin-top:15px;color:#485443;font-size:14px}
+.empty{background:var(--empty);box-shadow:inset 0 2px 5px #0004;outline:1px dashed var(--slot);outline-offset:-6px}
+button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+#status{min-height:24px;margin-top:15px;color:var(--status);font-size:14px}
 .tile{position:relative}
-.difficulties{display:grid;margin-top:24px;border-top:1px solid #d7d8d0}
-.difficulty{display:grid;grid-template-columns:12px 1fr auto;gap:12px;align-items:center;text-align:left;padding:15px 8px;border:0;border-bottom:1px solid #d7d8d0;color:inherit;background:transparent}
+.difficulties{display:grid;margin-top:24px;border-top:1px solid var(--line)}
+.difficulty{display:grid;grid-template-columns:12px 1fr auto;gap:12px;align-items:center;text-align:left;padding:15px 8px;border:0;border-bottom:1px solid var(--line);color:inherit;background:transparent}
 .difficulty::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--ink)}
 .difficulty:hover{background:var(--card)}
+:root[data-theme="midnight"] .difficulty:hover{background:var(--hover)}
+:root[data-theme="midnight"] .difficulty::before{background:var(--dot)}
 .difficulty strong{font-weight:650}
-.difficulty span{color:#4f564b;font-variant-numeric:tabular-nums}
-.easy{--card:#d8e8cf;--ink:#23462e}
-.medium{--card:#f5df9d;--ink:#554315}
-.hard{--card:#f0c0a6;--ink:#662c1f}
-.extra{--card:#e1d5ed;--ink:#4b2e61}
+.difficulty span{color:var(--muted);font-variant-numeric:tabular-nums}
+.easy{--dot:var(--easy-title);--card:#d8e8cf;--ink:#23462e}
+.medium{--dot:var(--medium-title);--card:#f5df9d;--ink:#554315}
+.hard{--dot:var(--hard-title);--card:#f0c0a6;--ink:#662c1f}
+.extra{--dot:var(--extra-title);--card:#e1d5ed;--ink:#4b2e61}
 .game-heading{margin-bottom:16px}
-.actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}
 .controls button,#back{font-size:14px;padding:6px 11px}
 #moves{white-space:nowrap}
 #results h2{font-size:26px;letter-spacing:-.035em;margin:0 0 16px}
-.results-list{margin:0 0 20px;border-top:1px solid #d7d8d0}
-.results-list div{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:12px 0;border-bottom:1px solid #d7d8d0}
+.results-list{margin:0 0 20px;border-top:1px solid var(--line)}
+.results-list div{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
 .results-list dd{margin:0;font-weight:650;font-variant-numeric:tabular-nums}
-.results-note{margin-bottom:22px;color:#4f564b;font-size:14px}
+.results-note{margin-bottom:22px;color:var(--muted);font-size:14px}
 .result-actions{display:flex;gap:8px;flex-wrap:wrap}
-.result-actions button{border:1px solid #6b7360;border-radius:6px;padding:8px 12px;color:inherit;background:transparent}
-.result-actions button:hover{background:#e5e7d6}
-.result-actions button:first-child{background:#333932;color:#fff}
+.result-actions button{border:1px solid var(--border);border-radius:6px;padding:8px 12px;color:inherit;background:transparent}
+.result-actions button:hover{background:var(--hover)}
+.result-actions button:first-child{background:var(--board);color:#fff}
+.title-row{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+#open-settings,.settings-button{background:none;border:1px solid var(--border);border-radius:6px;padding:6px 11px;color:inherit;font-size:14px;font-weight:650}
+#open-settings:hover,.settings-button:hover{background:var(--hover)}
+#settings{width:min(360px,calc(100% - 40px));padding:20px;border:1px solid var(--border);border-radius:10px;background:var(--paper);color:var(--text)}
+#settings::backdrop{background:#15182088}
+.settings-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+.settings-heading h2{margin:0;font-size:22px}
+.settings-option{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding:12px 0}
+.settings-option:last-child{padding-bottom:0}
 </style>
 <main>
   <header>
-    <h1>Tile Shift</h1>
+    <div class="title-row">
+      <h1>Tile Shift</h1>
+      <button id="open-settings" type="button" aria-haspopup="dialog">Settings</button>
+    </div>
     <p id="intro">Slide the tiles into order. Choose a difficulty to start.</p>
   </header>
   <section id="home" aria-label="Choose a difficulty">
@@ -68,10 +105,7 @@ button:focus-visible{outline:3px solid #943b27;outline-offset:2px}
     <div class="game-heading"><button id="back" type="button">← Home</button></div>
     <div class="controls">
       <span id="moves">0 moves</span>
-      <div class="actions">
-        <button id="sound" type="button">Sound on</button>
-        <button id="shuffle" type="button">New puzzle</button>
-      </div>
+      <button id="shuffle" type="button">New puzzle</button>
     </div>
     <div id="board" role="group"></div>
     <p id="status" role="status">Tap a tile next to the gap or use the arrow keys.</p>
@@ -90,6 +124,20 @@ button:focus-visible{outline:3px solid #943b27;outline-offset:2px}
       <button id="result-back" type="button">Home</button>
     </div>
   </section>
+  <dialog id="settings" aria-labelledby="settings-title">
+    <div class="settings-heading">
+      <h2 id="settings-title">Settings</h2>
+      <form method="dialog"><button class="settings-button" type="submit">Done</button></form>
+    </div>
+    <div class="settings-option">
+      <span id="sound-label">Sound</span>
+      <button class="settings-button" id="sound" type="button" aria-labelledby="sound-label" aria-pressed="true">On</button>
+    </div>
+    <div class="settings-option">
+      <span id="theme-label">Color theme</span>
+      <button class="settings-button" id="theme" type="button" aria-labelledby="theme-label theme" aria-live="polite">Default</button>
+    </div>
+  </dialog>
 </main>
 <script>
 const board = document.querySelector('#board');
@@ -102,7 +150,11 @@ const resultTitle = document.querySelector('#result-title');
 const title = document.querySelector('h1');
 const intro = document.querySelector('#intro');
 const back = document.querySelector('#back');
+const settings = document.querySelector('#settings');
 const sound = document.querySelector('#sound');
+const theme = document.querySelector('#theme');
+const themes = ['Default', 'Forest', 'Ocean', 'Midnight'];
+const preferenceKey = 'tile-shift-settings';
 const instructions = status.textContent;
 const homeIntro = intro.textContent;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -112,6 +164,7 @@ const minimumDistance = { 3: 8, 4: 13, 5: 18, 6: 23 };
 let width, solution, tiles, moves, won, selected;
 let optimalMoves, startedAt, resultTimeout;
 let soundEnabled = true;
+let themeIndex = 0;
 const slideDuration = 130;
 
 // Trimmed CC0 recording by sophiehall3535: https://freesound.org/s/245924/
@@ -395,16 +448,49 @@ document.querySelector('#again').addEventListener('click', () => {
   back.focus();
 });
 
+function updateSettings() {
+  sound.textContent = soundEnabled ? 'On' : 'Off';
+  sound.setAttribute('aria-pressed', String(soundEnabled));
+  const name = themes[themeIndex];
+  document.documentElement.dataset.theme = name.toLowerCase();
+  theme.textContent = name;
+}
+
+try {
+  const saved = JSON.parse(localStorage.getItem(preferenceKey));
+  if (saved) {
+    soundEnabled = saved.soundEnabled !== false;
+    themeIndex = Math.max(0, themes.indexOf(saved.theme));
+  }
+} catch {
+  // Settings still work for this visit when storage is unavailable.
+}
+updateSettings();
+
+function saveSettings() {
+  updateSettings();
+  try {
+    localStorage.setItem(preferenceKey, JSON.stringify({ soundEnabled, theme: themes[themeIndex] }));
+  } catch {
+    // The current game retains the preferences in memory.
+  }
+}
+
+document.querySelector('#open-settings').addEventListener('click', () => settings.showModal());
 sound.addEventListener('click', () => {
   soundEnabled = !soundEnabled;
   if (!soundEnabled) woodSlide.pause();
-  sound.textContent = soundEnabled ? 'Sound on' : 'Sound off';
+  saveSettings();
+});
+theme.addEventListener('click', () => {
+  themeIndex = (themeIndex + 1) % themes.length;
+  saveSettings();
 });
 
 document.querySelector('#shuffle').addEventListener('click', newPuzzle);
 document.addEventListener('keydown', event => {
   const offsets = { ArrowUp: width, ArrowDown: -width, ArrowLeft: 1, ArrowRight: -1 };
-  if (game.hidden || !Object.hasOwn(offsets, event.key) || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (game.hidden || settings.open || !Object.hasOwn(offsets, event.key) || event.ctrlKey || event.metaKey || event.altKey) return;
   event.preventDefault();
   move(tiles.indexOf(0) + offsets[event.key]);
 });
