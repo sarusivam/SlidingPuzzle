@@ -6,12 +6,12 @@
 <style>
 *{box-sizing:border-box}
 body{margin:0;min-height:100svh;display:grid;place-items:center;background:#f7f6f2;color:#282a26;font:16px/1.5 system-ui,sans-serif;padding:32px 20px}
-main{width:min(100%,460px)}
+main{width:min(100%,460px);container-type:inline-size}
 header{margin-bottom:24px}
-h1[data-size="2"]{color:#286137}
-h1[data-size="3"]{color:#805600}
-h1[data-size="4"]{color:#a6292d}
-h1[data-size="5"]{color:#633988}
+h1[data-size="3"]{color:#286137}
+h1[data-size="4"]{color:#805600}
+h1[data-size="5"]{color:#a6292d}
+h1[data-size="6"]{color:#633988}
 h1{color:#000;font:650 clamp(36px,8vw,52px)/1.04 system-ui,sans-serif;letter-spacing:-.06em;margin:0 0 12px}
 p{margin:0}
 .controls{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:12px}
@@ -21,7 +21,7 @@ button{cursor:pointer;font:inherit}
 .controls button:hover,#back:hover{background:#e5e7d6}
 #board{display:grid;grid-template-columns:repeat(var(--width),minmax(0,1fr));gap:clamp(5px,2vw,10px);border-radius:10px;background:#333932;padding:clamp(10px,3vw,18px);touch-action:manipulation}
 .tile,.empty{aspect-ratio:1;min-width:0;border-radius:5px}
-.tile{border:0;background:#f0eadc;color:#293329;font:600 clamp(20px,6vw,36px)/1 system-ui,sans-serif;box-shadow:inset 0 -2px #0002}
+.tile{border:0;background:#f0eadc;color:#293329;font:600 clamp(14px,calc(42cqw / var(--width)),36px)/1 system-ui,sans-serif;box-shadow:inset 0 -2px #0002}
 .tile[data-movable="true"]:hover{filter:brightness(1.12)}
 .empty{background:#18261e;box-shadow:inset 0 2px 5px #0004;outline:1px dashed #718473;outline-offset:-6px}
 button:focus-visible{outline:3px solid #943b27;outline-offset:2px}
@@ -58,14 +58,14 @@ button:focus-visible{outline:3px solid #943b27;outline-offset:2px}
   </header>
   <section id="home" aria-label="Choose a difficulty">
     <div class="difficulties">
-      <button class="difficulty easy" data-size="2" type="button"><strong>Easy</strong><span>2 × 2</span></button>
-      <button class="difficulty medium" data-size="3" type="button"><strong>Medium</strong><span>3 × 3</span></button>
-      <button class="difficulty hard" data-size="4" type="button"><strong>Hard</strong><span>4 × 4</span></button>
-      <button class="difficulty extra" data-size="5" type="button"><strong>Extra Hard</strong><span>5 × 5</span></button>
+      <button class="difficulty easy" data-size="3" type="button"><strong>Easy</strong><span>3 × 3</span></button>
+      <button class="difficulty medium" data-size="4" type="button"><strong>Medium</strong><span>4 × 4</span></button>
+      <button class="difficulty hard" data-size="5" type="button"><strong>Hard</strong><span>5 × 5</span></button>
+      <button class="difficulty extra" data-size="6" type="button"><strong>Extra Hard</strong><span>6 × 6</span></button>
     </div>
   </section>
   <section id="game" aria-label="Play Tile Shift" hidden>
-    <div class="game-heading"><button id="back" type="button">← Difficulties</button></div>
+    <div class="game-heading"><button id="back" type="button">← Home</button></div>
     <div class="controls">
       <span id="moves">0 moves</span>
       <div class="actions">
@@ -87,7 +87,7 @@ button:focus-visible{outline:3px solid #943b27;outline-offset:2px}
     <p class="results-note">Accuracy is the fewest possible moves divided by your moves.</p>
     <div class="result-actions">
       <button id="again" type="button">Play again</button>
-      <button id="result-back" type="button">Difficulties</button>
+      <button id="result-back" type="button">Home</button>
     </div>
   </section>
 </main>
@@ -107,54 +107,113 @@ const instructions = status.textContent;
 const homeIntro = intro.textContent;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 // Limit the shuffle depth so the exact search stays responsive on large boards.
-const shuffleSteps = { 2: 4, 3: 16, 4: 22, 5: 28 };
-const minimumDistance = { 2: 3, 3: 8, 4: 13, 5: 18 };
+const shuffleSteps = { 3: 16, 4: 22, 5: 28, 6: 32 };
+const minimumDistance = { 3: 8, 4: 13, 5: 18, 6: 23 };
 let width, solution, tiles, moves, won, selected;
-let audio, woodSlide, optimalMoves, startedAt, resultTimeout;
+let optimalMoves, startedAt, resultTimeout;
 let soundEnabled = true;
 const slideDuration = 130;
 
+// Trimmed CC0 recording by sophiehall3535: https://freesound.org/s/245924/
+const woodSlide = new Audio('data:audio/wav;base64,' + `
+UklGRmQaAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YUAaAAAAAP7//f/7//j/+f/9/wMABwAMABMAGwAiACcAJQAl
+ACAAGAAQAAkA9P/n/+3/8f/w//v/7v/o/+f/5//0//T/9f8AAAQAHAAfAA0ACAAPACUAOABAAFoARAArAAoA7P/z/93/t/+q/7L/
+t/+q/7X/v//u/xEALQBhAF4ARABSAHsAiwBoAEAARAAVABQALgAhACQABADp//v/8//8/+v/0v/U/8P/4v/6/wQAOQB0AFYAagA8
+ACcAGgAdACQAPwBnAFgAGgDk/87//v8uAE4AHgCQ/6j/vv+X/2z/Vv9x/8X/y/8AAA0AMABjAKsAFQEtAeAA2ADjABUBEAHQAFgA
+0P+I/4v/Xf9d/zX/S/97/5v/aP9D/4P/rf/T/x0AawCdAMMAuwC1AHgAbQB4AE0ATQATAAgAGwA7AO3/sP+Q/2j/Y/+D/4D/uP8b
+ADsAHQDz//X/DQA4AFMAZQBdAGMAcABNAGgAiwBtAGsAawBbAEUAHQADALX/uP9t/1D/Tf84/3X/mP/r//3/DQAlAEUAUAA7AFgA
+ewBgACgAFQAVAPv/GwAjABUACwDo/83/y//o/9D/0P/D/+j//f8bAAsAGABNAGMAbQB4AHUAYwBFACsAIAAlAB0A3f+z/5P/ff+V
+/3v/e/94/4D/iP+T/+v/EADr/wAAEAD9/x0APQBlAGAAjQBwAFAAaABrAEgAGwALAN3/vf+d/7X/lf+1/9D/tf/F/83/zf/F/9j/
+4//4/9X/4P/z/wsA/f/g/+D/y//t/9P/0//l/9j/xf/g/8P/1f8NAP3/AAAQAP3/AwAgADsATQA4AEAAIAATABAA+//t/+v/FQAN
+ABUAFQD9/93/BQAAAPX/AAAjAP3/GABYADgAHQBQAEgAJQBDAF0AJQBDAFAAIAD9//P/8P/b/+D/9f/T/9X/EwDz//D/HQADAPv/
+6/8gAAMAKwA9AEUAQABYAGUAWwBdAFgASAAIABAA7f8AAB0AOwBNAFMASABjADUAPQArABUAIwAIAAsAIAA7ACAAWABNAI0AkACA
+AHAAVQAoAP3/+//1/wgAFQAjAFsAoABrAHAAiABrAFAAUwAlAEUAUwATAP3/CADr/3v/vf/A/4D/k/+V/63/3f/A/93/yP+7/9j/
+nf/N/zUAJQAFAD0ASABAAE0AQwAQACUA+P+d/5X/wP/9/yUAQAAdABsAKwD1/5X/gP9b/0X/O/94/4P/AwADACgAXQCVAKsAcwCl
+AHAAKADj//P/2P+t/+3/0//t/1MAjQB7AJMAjQBQAFsAXQAAAEUAEADF/8D/q/9T/xP/KP/N/uv+K/8w/1j/nf+g/6X/pf+N/7X/
+nf/A/wsAGAAjAEMATQBLAIUAiwCIAGgAIwADAND/8P8LAOj/vf8DAOv/2P/b/9X/nf9w/33/O/91/2X/Y/9g/4X/vf+9/9X/7f8o
+AC0ALQA1AD0AOwANADMAIwANABUA4/8wAEMAJQAYADUAOwA1AJAAPQAwAGUAEwC1/6X/jf/9/hj/KP/d/ij/I/8g/0D/gP9j/1v/
+lf9r/3X/cP+V/3X/xf/b/wUAYAClAJsAeADDAGAAOwBtADgALQBIABAAsP+4/9X/jf9r/3X/Vf9r/5j/zf+4/9D/6P/l/7D/q//L
+/13/aP+A/4X/xf/d/x0AQwCFAIgAdQB4ACUA4//A/43/nf/Q/83/FQBgAGAAOwAVAPD/wP+V/5X/4P+1/9v/1f/D/8P/gP8t/83+
+0/69/nv+vf7z/vP+S/+A/33/m/+b/9P//f94AD0AHQCFAJUA0wDoAJAAGwDj/4j/KP9t/9P/6P+b/5X/2/8dAB0A/f/N/4P/U/8Q
+//P+Bf8t/x3/Bf/9/nX/s/9o/7v/9f/w/8D/EwDN/7j/7f+A/1P/y/+l/0X/ff81/wX/jf+1/7j/KADL/6X/8/8AAAAAjf+I/0v/
+c/9Y/wj/yP71/uv+2P4L/33/8P81AD0A+P8lAGMAjQA4ACUADQDj/8v/OAAjANv/EwDb/5P/7f9DAPj/1f8DAKP/Nf9Q/zv/Lf+A
+/4j/a/9I/yP/qP5D/oP+oP61/tX+EP+Q/hD/e/9Y/+j/KADV/+v/QAAAAEsAJQANABUApQCNADUAaADd/73/IAAAAP3/8//j/4j/
+7f8LAWMBMwH9AN0AswCVAGMA4/+A/yD/CP8A/yX/qP8w/8X+O/+7/7j/XQDdADgACwDD/5v/Pf9L/yj/Vf5r/oD+Df/V/pj+Xf9Y
+/8v+o/9tAC0ABQCNAKX/iP8QAFsAcACdANUAPQBtAI0AdQCb/5j/Y/9I/3v/df/1/gj/MP/I/uv+jf8bAPv/ZQAgAKsAHQGFAWgB
+uwCFAPP/IAADAE0AwADb/9j+cP5g/mj+GP8T/+j+sP7b/tD+i/6Q/tP+Nf7w/dX9cP6F/kX/YwBAAIsA+wCIAHUA0ACIAdUALQCt
+AHUA4//j/2gAVQCjAEABGAG7AfMCqAKVAqgCnQLTAagATQAjAN3/Jf8D/83+QP/V/0MAMwFFArMCmwFNAeAAGAF9AFP/lf6Y/vv+
+u//7ABABtQGLAU0BjQBFAVsAtf6Q/nX+m/5V/7j/OwBAAaAAawAAAJMAaAAw/yj+k/4QABgAUwDt/+X/cAA4AesAmwB4AbMBCAGz
+AbABFQIIAjUBMwBT/3v/gwBQASgABQE4AOD/LQGgAdMAyACb/+v+aADbAOsB7QGtAZsBdQElAX0AqwBt/7X/2/9TAF0A0AG4ArAB
+mAFbAcD/g/5d/yj/Tf4T/zj/6//z/3X/Rf+F/TP+K/6g/TX+uP/9/8P/QwDzACAAqAB4/+P9A//b/9AAnQEDAv0B/QHDAFP/G/4o
+/lD+QP1Y/FX8zf3g/WP/kwDIAEsA3f9A/+P9uP5Y/7D/5f/7/2UAswHdAvgCHQPoARgBXQCj/1j/0//g/w0ASwDw//0AQwENAZgA
+7f6o/4P/W/+AALD/NQBYALP/g//A/zj/zf7Y/aD97f0j/t3/vQBVAcsAswCIAKMAGwE1AB0AwP9o/0j/9f/I/1sA+wAoAk0BWwB4
+AN3/FQDg/8j/mwAoAdUAKwHbAW0BZQEwASUB4ACNAGAAKwCjAMsAUAKTApMBhQDl/1X/eP+L/wAAi/8T/h3+Rf2F/TX+MP9t/23+
+Tf8z/q39sP1F/VX75fo7+837Ff19/kAAtQEoASgBgAFdAkMC0ALlAqADWwTFBIgF0AULBaUEiAPdATgBWACQ/5v+GP7V/Tv+CP5r
+/lP/C/9d/uj9pf04/bv8E/3b/Nj98/7b/kD/YwBrAGUAkACF/+j+M/9I/mv9I/4DABABqAEzAWMBpQFDAQUCMAHlADABOwDl/vj9
+Vf8TAK3+oP5r/tv9Pf6z/qX+Bf97/xAAC/8o/k3+vf1Q/sX+gP9T/rD+2/27/vj+lf7r/h3+7f7r/vP/zf9lASMBqwCz/8j9pf1A
+/hj/Lf9g/0AACAHzAMgBkAGz/2gAoAFYARMBKwHtADMA2P9t/+X/9f3g/vv+QP7I/kD/4/0L/pj+k/39/aj9GP5Y/jv+UP5b//j+
+/f8tASgBOwOlA3UFswZFBsMEOwWTBNsCcwTdAwUEdQNoAwMDVQL9ATABIwAjAc0AmP/I/jP+u/6r/yv/a/9QANj/YP/g//v/ewBo
+Abj/MP7I/tX+sP5l/2gAiADtAPX/Bf8DAOgAzQFDAfUAwAGdAssAgAKTA8gCQwI9AZUAYP91/4j+E/5Q/i3+Bf6D/AX+8/1o/fv9
+YP/N/v3+nQBtAAABPQGAAUsA8ADwARMBQwDzAcsCcwMtAzABkwG4AcUB8AHoAJX/fQCgACj/6/8V/9P+EP/F/y3/gP9bAFAAoP8o
+/oX/Tv/IAEcB5wAyABsAjwCUADYBMAFIAQAAT/++/gj/MP/9/5z/M//Q/tr+1f6C/oD/VAADAIv/4//H/3AApgD7//EAAwFlAA0A
++P/ZADMBNgF0AD4AFwBb/1b/zf8IAOv/z/9k/zH/mv8kAPH/IAGaAXsBwAHUAscC1gIpAzADNAPiArcCsQIsA1QD8QITAgECpgHk
+AC0AKwAmALr/b/+h/87/s/8yAOL/FABj//7+gv4d/kD+uf4E/07/wv8MAKoAFgEgAfMAKQHdAM4A3wCIAa4BlgHEAfkBxQHFAWgB
+GAHKAHAAIgACAAwA4f/e/+j/6P+d/6n/rP+9/73/xv/C/+//MACz/8L/DgDT//n/JgDv/+v/4f/R/z4AyQC2ALYAsQDCAL8AyACb
+AMgAxQC1ACoBhwHZAfIB3QH7ARsCgwFpARwBzQD2AN8AygADAQ8BDAGrADwAFwC7/5b/a/+t/6b/AAD3/w4AKwD5/9n/BQAOAEIA
+dAC2ANoAEwEkAf4ACQEIAQQB/wADASMBIgFGAZQB7gEnAlgCywHhAXwBGwE+AG//Qf9M/zMAlAGTA3MF7AaQBw4HtwXVA8wBRACX
+/xH/m/9wAJUBaQIiA14DUAMKA7kCagKfARYBjwC6ABUB9AHLAmQDuQNrAwsDhwKhAY4ACQD+/+v/YgCtAAkBCgEVARIBwQA3AO//
+if/g/oP+Tf4U/k7+i/66/nP+gP6m/of+aP5P/jL+D/4O/i/+S/5t/rL+pf6R/mb+cf5n/mH+eP6q/q7+4v7Q/u/+3f4K/zj/J/8V
+/0r/U/8Q/xL/L/9w/0r/XP9A/0D/Bv8M/w7/Jf9D/yn/5/6j/m7+aP5M/qv+o/7T/qD+1v7K/tz+0f7d/gH/5v6h/pv+u/76/vf+
+Ff8w/3X/OP9o/1L/av90/3T/l//K/xMA/v8fACsAIQAXAN3/9v8ZAEEAZACIALwA2gDtACoBLwHhAAgB9wDcANQAsADBAI4AvQDO
+AKsAywCgAJ4AfgCMAHgAcABYAD8AIwAnAEMATgAyAD0AMgBGAAkAJQDS/+T/wv+z/8X/vP/f/7P/2P/s/wIAFgAPAAAA3v/n/9b/
+0/+i/3L/a/9T/17/Uv9J/0n/JP/Q/qj+Rv4B/lD+ov51/kL+x/6J/Sf9jftg/BT/DPfa9isD/v0FAD8DKP9lBXEFa/+u/sMCuQBa
++g4AUgEp+sv7DPq9+XP8sfe39/f8jPuw9a/06/kN+uH5b/5E/24ARP1p+tP9rwAQ/9gC5QO8CzYIXRQoAiv/EPKr3z7cFtxV7ZgF
+zChRNhc1sC9lKroTkgIV8zPp/e0K8FDzmPKQ71DyUfrH+pb+dv2zBQMHnAV3/Oj5sPW588nvWO345//oQu638LX17Ppx/b8CrgiY
+CyUKRQsCC/sDbP/9+2n70foE/7kCigfGCsIMLw3uCJgHGQYmArgGEA3ID04LBAc6B6UFef0u+df48feQ9V7yt/TP+JP3bvR193j9
+IAIYBBAFjQ39DmAJfwZnBk0BBwNWBRb+m/70BY4DTP94BNYGjQfsCJwHugYzBpUExwveEyQT5BCoDyQP8A/XDQMKhAd6BN79EQGv
+BdkF7wJABlYKbggTBfwDrAMPAVv/FgDPA28E6QWuBw8KXgjkBLgAVf+I/jX9jP3Z/8ICAgT5BKkFCgW0A14CpwJbA94Azfwf+1P7
+L/u5+wj+QP9P/+7/TQKWBNUEBAVlBWMEOgJEAaMC6gO0BLYFtgUEBn8GRgU+BVAHzwc6BuYB8P95/ij/tgGBBL0GsweoBu0E2wNQ
+ARP80fcE9hL2rvaF+F/7yfzc/Ib90v1L/Nb5X/dI9174hvjL+Lj5Zfvn/Lf8WPse+rP4qPcC+MX3jfd3+Dz5OfoT/Hr9DP9s/1IA
+lAAYAKX/4P0J/aP8dvvL+5X7Mvq++Zb5pvl5+Pz3SfkS+mb6O/pZ+oz73vxq/mf/pv6s/Or5E/m5+Mn24PWL9Vn1WfW09hr6VP1H
+/br9p/3Q/MP6DfnX96/4I/px+8b8gf8bAIoAgwLtASj/Of2j+3j5zPnw+l38Vv2M/gL9OP2+/GT8cPvq+gb5dfmx+XH6Vvq7+YL5
+a/qF/Nf9zf6O/vz9Bf05/DT8CP3p/voAdgKBA+gDjgMqA88DrwP1AmIC9ABDACT/cP8FAUcB6wDbAZYDYgXhBOID0gFm/9T+2f5F
+/5f/6P90Ad0BUwFGAOD+Sv5i/lX+mv6C/0AAcgGLA0QFfwWwBI0EbATGAzkDeQJTAYcB4gJaBJ0FygbsB8sHSwfJBqcF9AOnAnIB
+LQGxAUACCgPvAiUCFwF5/7b+Wf4c/nP+nP+gAP//AP9h/xIASAHsAp4C6wBwAAgBQwC4//QA3P/V/Zn9qP2J/jIBaAJpA2wDvAKO
+Ao4DBgSPBHQFfgRSA2YDyASVBW4FfAPXAYMBl/9D/jH/nf6V/bP9Iv+xAdQCugDB/0////2O/D384vtP+8v7/vvY/CH9Ffxd/F/9
+8P2J/sz9pP27/jr+IP6p/pD/NP/1/t3++v5P/zH/JQCFAFIAjf83/nL9hP2Y/c/9GQDeAMMAtwDYADgBUQHeAMMA7gA+Aa8ALQCO
+ADMBgQHFAd0BIgKuAYYBwgGKAcQApQAHAOj/5f83AEYAogB/ALL/SP8Z/in9i/y1/Jz9+P1T/e/9Sf7h/aP8uPt9+yT8UP3//S7/
+sv9e/xX/DP8f/4j/MwCIACwBogFjAaQBEQLiAmkDqQPJA0wDoAIrAlAC+wFgAW0AWwCBABYA/AAcAjADhQOOA70DAwQzAw0CIQE/
+ANn/FgDEAP8BgwJ9Aj4CLgJMAhACXAIuAmgBowBaAD0AigAGAWYBjAGuAYAB3QGGAvQCKwNPA78CfQKSARgBCAFFAYMBCgJrAtQC
+3AKtAmgCEAKMAsUCKAJHAUsAx/9j/z//VP80/0z/e/94/5n/Xv/O/p7+4v5w/6z/Pf/L/jf+hP2N/VT9J/1O/dj9uv0E/jX+nv6h
+/rb+ev5T/nz+Df8N/+X+df8BAGAAfgBnAPf/Xv/r/vX+xP52/hH+Yv6y/hP/lv/k/x8A0//W/lP+Vf67/mH/+v+OAD0Apf+s/hn+
+H/4L/in+Tf4m/gj+B/4Q/tX9q/2D/XL99Py7/BL9ov3k/RH+av7H/h//7/5G/or9SP1L/YD9Ov71/uz+9/4D/zH/Wv/Q/lL+0f3j
+/aL9mf2t/cb9KP5G/pf+o/4i/or98Pzn/LP9cP6p/oX+9/7l/kr+Hf4c/ln+of5W/sH+0P7K/pX+bf6S/pH+Yf5J/ln+tv76/kD/
+Ev+p/mL+nv4H/+b+f/6S/sv+NP9I/1j/cv9L/8X+hv7N/mP/jv+N/97/GwB8AJQAkABkAEsA9/9+/xj/vv7d/uP+rv+uAAUBGAGB
+AZ4BoQFaAf0ADgHyAOYA8ACeAKYAPQD3/8j/oP93/xD/Mv+7/w8AEwDN/63/Sv9//6n/0P/0//f/l/9g/+z+3f4V/3v/qP+o/5D/
+wv+X/4j/p/+j/3r/nP+v/9r/IgAvAPj/0v/L/7b/v/+a/5L/lf+d/1//Zv9Y/4z/xP+t/6j/tf/h/y4AOgDh/3X/XP8y/zn/kP/R
+/w8ABQAIAPv/2P+w/6r/wP/m/yIAIQAWAFkAlAD4AA4B+AD4AO4AzwC9AKMAtABwAGMAhAArAAMAAwA1ALIADAEKAQAB/QDYAMwA
+hQAgAOD/7P8pAGgAyQAOAeYABwEYASkB4gDGAHIASQA7AFEAJQA+AIsA+wAuAfQAdAABAM7/5P8HADgAPwAMACIAigDhADQBWQFG
+ASsB8gDHAI0AcwA+ABkA9f/W/9X/2/8mAKkACAEnAS4BIgEzAQEB3ACiAJgAhABrADwANwAzAGIAcQCOAJkAxgDiAMwAsAC8AJcA
+cABaAIAAvgDBAPYAAgEWAfEAvgDCAOkABQE3ASkBEQHhAOkA+gAcARQBBwHoAMkArgC4ANkAEgEhASwBLQE+AUYBLQEpATsBCAH5
+ANsAsgCqAJAAdQB9AG0AewCSANYA/gADAdsAyADHAMwAtgCDAEYAJwD5/xAACQAgAGYAvADyAOcAmwBsAEwAYgB5AH0AdwCCAFAA
+TgA5ABEAGgAoAEQATwA+ADQAQQBPAGEAOgAUAAMAGwAbABMAJQBMAH0AjACXAKAAsQDHAMcAswCrAMcA+gD+APEA1wDGAMIA1ADn
+AAYB9QDAAJsAcgBfAG4AdQCCAIEAkQCbAJkArgCwALcA4ADsAMgArACqAKkAhgBwAJAAegBdAGgAhACNAI4AgwCIAIYAWAA1ACsA
+PAA5AEgARwBmAIAAagB+AJYAlQB9AGIAYABqAFoAUQBEAD8ANwATAPL/6P/l//X/AQAVAAUAAAAkAC8AGAABAPP/4//1/wcAFAAQ
+AP//6//G/7f/y//p//T/+v/0/+X/4P/p/+D/3P/a/9L/y//D/9j/5v/k//T/8//p/+T/6v/q//n/AwD1/97/0v/I/8H/xP/N/9X/
+zv/M/9X/5//3/wEA/f8GAPP/2P/R/9P/3P/l/+7/+/8JAAQA+P/2//r/8v/Y/8X/xv/P/93/3f/S/9z/3P/Y/8v/xv+//6z/pP+r
+/6r/q/+z/7X/u/+8/7z/sP+2/8H/x//I/8D/vv+3/7n/u/+8/7b/qP+i/6f/qP+d/5H/nP+t/7z/wP+5/7j/vP+4/7f/vv+7/7b/
+uf+3/7H/pP+m/63/tP+0/7b/uv/D/8v/zP/M/8X/v//E/83/1//c/9T/0P/S/9z/2//a/97/4P/h/97/4f/n/+n/8//0//f/8P/i
+/9f/2//Y/9L/0P/U/9j/4//s//P/8f/q/+j/6//l/9//2P/V/9f/2f/S/8v/yf/M/9H/2P/h/+L/3v/e/+D/3f/a/9j/1f/T/9H/
+0f/T/9X/2f/c/+D/4v/i/+b/5//l/+H/4P/j/+P/5f/o/+j/6//r/+f/5v/l/+j/7P/u/+//7P/p/+j/6f/s//D/8v/2//X/9P/y
+//P/8v/x//D/8P/w//H/8//1//f/+v/6//r/+v/5//r/+v/6//r/+f/5//j/+P/4//r//P/+////AAAAAAAAAQABAAEAAQAAAAAA
+AAAAAAAAAAAAAAAAAAA=
+`.replace(/\s/g, ''));
+woodSlide.preload = 'auto';
+
 function playSlide() {
-  const Audio = window.AudioContext || window.webkitAudioContext;
-  if (!soundEnabled || !Audio) return;
-  audio ??= new Audio();
-  if (audio.state === 'suspended') audio.resume().catch(() => {});
-  if (!woodSlide) {
-    const rate = audio.sampleRate;
-    const slideSeconds = slideDuration / 1000;
-    const contact = slideSeconds - 0.012;
-    woodSlide = audio.createBuffer(1, Math.ceil(rate * (slideSeconds + 0.065)), rate);
-    const samples = woodSlide.getChannelData(0);
-    let grain = 0;
-    let rumble = 0;
-
-    for (let index = 0; index < samples.length; index++) {
-      const time = index / rate;
-      const noise = Math.random() * 2 - 1;
-      grain += (noise - grain) * (1 - Math.exp(-6500 / rate));
-      rumble += (noise - rumble) * (1 - Math.exp(-1150 / rate));
-
-      // Uneven friction gives the sliding block its dry, textured scrape.
-      const progress = Math.min(1, time / slideSeconds);
-      const friction = Math.sin(Math.PI * progress) *
-        (0.76 + 0.16 * Math.sin(2 * Math.PI * 56 * time) + 0.08 * Math.sin(2 * Math.PI * 91 * time));
-      const scrape = (0.50 * (grain - rumble) + 0.27 * rumble) * friction;
-
-      // Three quickly damped resonances give the landing a short wooden knock.
-      const age = Math.max(0, time - contact);
-      const knock = Math.exp(-90 * age) * (
-        0.16 * Math.sin(2 * Math.PI * 310 * age) +
-        0.12 * Math.sin(2 * Math.PI * 740 * age) +
-        0.07 * Math.sin(2 * Math.PI * 1270 * age)
-      );
-      samples[index] = scrape + knock;
-    }
-  }
-
-  const block = audio.createBufferSource();
-  block.buffer = woodSlide;
-  block.connect(audio.destination);
-  block.start();
+  if (!soundEnabled) return;
+  woodSlide.currentTime = 0;
+  woodSlide.play().catch(() => {});
 }
 
 function neighbors(index) {
@@ -338,6 +397,7 @@ document.querySelector('#again').addEventListener('click', () => {
 
 sound.addEventListener('click', () => {
   soundEnabled = !soundEnabled;
+  if (!soundEnabled) woodSlide.pause();
   sound.textContent = soundEnabled ? 'Sound on' : 'Sound off';
 });
 
