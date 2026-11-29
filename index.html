@@ -89,7 +89,7 @@ button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
   <header>
     <div class="title-row">
       <h1>Tile Shift</h1>
-      <button id="open-settings" type="button" aria-haspopup="dialog">Settings</button>
+      <button id="open-settings" type="button" aria-haspopup="dialog"><span aria-hidden="true">⚙︎</span> Settings</button>
     </div>
     <p id="intro">Slide the tiles into order. Choose a difficulty to start.</p>
   </header>
@@ -151,6 +151,7 @@ const title = document.querySelector('h1');
 const intro = document.querySelector('#intro');
 const back = document.querySelector('#back');
 const settings = document.querySelector('#settings');
+const openSettings = document.querySelector('#open-settings');
 const sound = document.querySelector('#sound');
 const theme = document.querySelector('#theme');
 const themes = ['Default', 'Forest', 'Ocean', 'Midnight'];
@@ -416,6 +417,7 @@ home.querySelectorAll('button').forEach(button => {
     board.setAttribute('aria-label', `${width} by ${width} sliding puzzle`);
     instructionsForBoard();
     home.hidden = true;
+    openSettings.hidden = true;
     game.hidden = false;
     newPuzzle();
     back.focus();
@@ -433,6 +435,7 @@ function showHome() {
   results.hidden = true;
   game.hidden = true;
   home.hidden = false;
+  openSettings.hidden = false;
   intro.hidden = false;
   intro.textContent = homeIntro;
   selected.focus();
@@ -476,7 +479,7 @@ function saveSettings() {
   }
 }
 
-document.querySelector('#open-settings').addEventListener('click', () => settings.showModal());
+openSettings.addEventListener('click', () => settings.showModal());
 sound.addEventListener('click', () => {
   soundEnabled = !soundEnabled;
   if (!soundEnabled) woodSlide.pause();
