@@ -249,9 +249,14 @@ const artwork = [
   { file: 'lighthouse', alt: 'A lighthouse, coastal wildflowers, and boats beyond the headland' },
   { file: 'fruit-table', alt: 'Sliced fruit and blue pottery on a patterned table' },
   { file: 'alpine-village', alt: 'Colorful village houses and terraced gardens below alpine peaks' },
+  { file: 'koi-pond', alt: 'Orange and white koi swimming among lilies and stepping stones' },
+  { file: 'night-market', alt: 'Lanterns and colorful stalls reflected on a market street after rain' },
+  { file: 'desert-canyon', alt: 'A turquoise river winding between red cliffs and flowering cacti' },
+  { file: 'bookshop', alt: 'A bookshop with tall shelves, an emerald ladder, and patterned rugs' },
 ];
 const themes = ['Default', 'Forest', 'Ocean', 'Midnight'];
 const preferenceKey = 'tile-shift-settings';
+const rotationKey = 'tile-shift-artwork-rotation';
 const instructions = status.textContent;
 const homeIntro = intro.textContent;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -264,7 +269,8 @@ let tileElements, touchTap;
 let ignoreClicksUntil = 0;
 let soundEnabled = true;
 let puzzleMode = 'picture';
-let artworkIndex = -1;
+let remainingArtwork = [];
+let lastArtwork = -1;
 let themeIndex = 0;
 
 // Trimmed and sped-up CC0 recording by sophiehall3535: https://freesound.org/s/245924/
@@ -591,13 +597,33 @@ function move(index) {
   }
 }
 
+function nextArtwork() {
+  if (remainingArtwork.length === 0) {
+    remainingArtwork = artwork.map((_, index) => index);
+    for (let index = remainingArtwork.length - 1; index > 0; index--) {
+      const other = Math.floor(Math.random() * (index + 1));
+      [remainingArtwork[index], remainingArtwork[other]] = [remainingArtwork[other], remainingArtwork[index]];
+    }
+    const final = remainingArtwork.length - 1;
+    if (remainingArtwork[final] === lastArtwork) {
+      const other = Math.floor(Math.random() * final);
+      [remainingArtwork[final], remainingArtwork[other]] = [remainingArtwork[other], remainingArtwork[final]];
+    }
+  }
+  lastArtwork = remainingArtwork.pop();
+  try {
+    localStorage.setItem(rotationKey, JSON.stringify({ remainingArtwork, lastArtwork }));
+  } catch {
+    // Continue rotating artwork in memory when storage is unavailable.
+  }
+  return artwork[lastArtwork];
+}
+
 async function loadArtwork() {
   delete board.dataset.picture;
   openPreview.hidden = true;
   if (puzzleMode !== 'picture') return true;
-  const offset = 1 + Math.floor(Math.random() * (artwork.length - (artworkIndex < 0 ? 0 : 1)));
-  artworkIndex = (artworkIndex + offset) % artwork.length;
-  const { file, alt } = artwork[artworkIndex];
+  const { file, alt } = nextArtwork();
   referenceImage.alt = alt;
   referenceImage.src = `images/${file}.webp`;
   try {
@@ -737,6 +763,19 @@ try {
   // Settings still work for this visit when storage is unavailable.
 }
 updateSettings();
+
+try {
+  const saved = JSON.parse(localStorage.getItem(rotationKey));
+  const validIndex = index => Number.isInteger(index) && index >= 0 && index < artwork.length;
+  if (saved && validIndex(saved.lastArtwork) && Array.isArray(saved.remainingArtwork) &&
+      saved.remainingArtwork.every(index => validIndex(index) && index !== saved.lastArtwork) &&
+      new Set(saved.remainingArtwork).size === saved.remainingArtwork.length) {
+    remainingArtwork = saved.remainingArtwork;
+    lastArtwork = saved.lastArtwork;
+  }
+} catch {
+  // Start with a fresh rotation when storage is unavailable or unreadable.
+}
 
 function saveSettings() {
   updateSettings();
