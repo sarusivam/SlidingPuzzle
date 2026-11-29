@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tile Shift</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100svh;display:grid;place-items:center;background:#f7f1e5;color:#24291f;font:16px/1.5 system-ui,sans-serif;padding:32px 20px}
+main{width:min(100%,460px)}
+header{margin-bottom:24px}
+h1{font:700 clamp(52px,12vw,80px)/.94 Georgia,serif;letter-spacing:-.075em;margin:0 0 16px}
+p{margin:0}
+.controls{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:12px}
+#moves{font-variant-numeric:tabular-nums;font-weight:700}
+button{cursor:pointer;font:inherit}
+#shuffle{background:none;border:1px solid #6b7360;border-radius:100px;padding:7px 16px;color:inherit;font-weight:650}
+#shuffle:hover{background:#e5e7d6}
+#board{display:grid;grid-template-columns:repeat(4,1fr);gap:clamp(5px,2vw,10px);border-radius:22px;background:#26382d;padding:clamp(10px,3vw,18px);box-shadow:0 12px 25px #25362824;touch-action:manipulation}
+.tile,.empty{aspect-ratio:1;min-width:0;border-radius:clamp(6px,2vw,13px)}
+.tile{border:0;background:#edd6a6;color:#293329;font:700 clamp(24px,7vw,42px)/1 Georgia,serif;box-shadow:inset 0 -4px #0002}
+.tile[data-row="1"]{background:#f1e7cc}
+.tile[data-row="2"]{background:#d5ddb4}
+.tile[data-row="3"]{background:#edb292}
+.tile[data-row="4"]{background:#c6c8e4}
+.tile[data-movable="true"]:hover{filter:brightness(1.12);transform:translateY(-2px)}
+.empty{background:#18261e;box-shadow:inset 0 2px 5px #0004;outline:1px dashed #718473;outline-offset:-6px}
+button:focus-visible{outline:3px solid #943b27;outline-offset:2px}
+#status{min-height:24px;margin-top:15px;color:#485443;font-size:14px}
+</style>
+<main>
+  <header>
+    <h1>Tile Shift</h1>
+    <p>Slide neighboring tiles into the empty square. Put 1–15 in order, with the gap at the bottom right.</p>
+  </header>
+  <div class="controls"><span id="moves">0 moves</span><button id="shuffle" type="button">New puzzle</button></div>
+  <div id="board" role="group" aria-label="4 by 4 sliding puzzle"></div>
+  <p id="status" role="status">Tap a tile next to the gap or use the arrow keys.</p>
+</main>
+<script>
+const width = 4;
+const solution = Array.from({ length: 16 }, (_, index) => (index + 1) % 16);
+const board = document.querySelector('#board');
+const counter = document.querySelector('#moves');
+const status = document.querySelector('#status');
+const instructions = status.textContent;
+let tiles, moves, won;
+
+function neighbors(index) {
+  return [
+    index % width > 0 ? index - 1 : -1,
+    index % width < width - 1 ? index + 1 : -1,
+    index - width,
+    index + width,
+  ].filter(position => position >= 0 && position < solution.length);
+}
+
+function swap(first, second) {
+  [tiles[first], tiles[second]] = [tiles[second], tiles[first]];
+}
+
+function isSolved() {
+  return tiles.every((tile, index) => tile === solution[index]);
+}
+
+function render(focusTile) {
+  const available = neighbors(tiles.indexOf(0));
+  board.replaceChildren(...tiles.map((tile, index) => {
+    const cell = document.createElement(tile ? 'button' : 'div');
+    if (!tile) {
+      cell.className = 'empty';
+      cell.setAttribute('aria-label', 'Empty square');
+      cell.setAttribute('role', 'img');
+      return cell;
+    }
+    cell.type = 'button';
+    cell.className = 'tile';
+    cell.textContent = tile;
+    cell.dataset.tile = tile;
+    cell.dataset.row = Math.ceil(tile / width);
+    cell.dataset.movable = !won && available.includes(index);
+    cell.addEventListener('click', () => move(index));
+    return cell;
+  }));
+  if (focusTile) board.querySelector('[data-tile="' + focusTile + '"]').focus();
+  counter.textContent = moves + (moves === 1 ? ' move' : ' moves');
+}
+
+function move(index) {
+  const gap = tiles.indexOf(0);
+  if (won || !neighbors(gap).includes(index)) return;
+  const focusTile = board.contains(document.activeElement) ? document.activeElement.dataset.tile : null;
+  swap(gap, index);
+  moves++;
+  won = isSolved();
+  render(focusTile);
+  if (won) status.textContent = 'Solved in ' + counter.textContent + '!';
+}
+
+function newPuzzle() {
+  tiles = [...solution];
+  let gap = tiles.indexOf(0);
+  let previous = -1;
+  do {
+    for (let step = 0; step < 36; step++) {
+      const choices = neighbors(gap).filter(index => index !== previous);
+      const next = choices[Math.floor(Math.random() * choices.length)];
+      swap(gap, next);
+      previous = gap;
+      gap = next;
+    }
+  } while (isSolved());
+  moves = 0;
+  won = false;
+  status.textContent = instructions;
+  render();
+}
+
+document.querySelector('#shuffle').addEventListener('click', newPuzzle);
+document.addEventListener('keydown', event => {
+  const offsets = { ArrowUp: width, ArrowDown: -width, ArrowLeft: 1, ArrowRight: -1 };
+  if (!Object.hasOwn(offsets, event.key) || event.ctrlKey || event.metaKey || event.altKey) return;
+  event.preventDefault();
+  move(tiles.indexOf(0) + offsets[event.key]);
+});
+newPuzzle();
+</script>
+</html>
