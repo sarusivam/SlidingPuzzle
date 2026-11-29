@@ -163,6 +163,16 @@ button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
   #game .game-heading{flex-wrap:wrap}
   #game .tile{font-size:clamp(14px,calc(24cqw / var(--width)),33px)}
 }
+#open-statistics{display:block;margin:18px auto 0;min-height:44px}
+.statistics-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.statistics-heading h2{margin:0;font-size:23px;letter-spacing:-.035em}
+.statistics-table{width:100%;table-layout:fixed;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.statistics-table th,.statistics-table td{border-bottom:1px solid var(--line);padding:10px 2px;text-align:right}
+.statistics-table th:first-child{text-align:left}
+.statistics-table thead{font-size:12px;color:var(--muted);line-height:1.2}
+.statistics-table td,.statistics-table tbody th{font-size:clamp(12px,3.4vw,15px)}
+.daily-stat{display:flex;justify-content:space-between;gap:12px;margin:16px 0 4px;font-weight:650}
+.statistics-note{color:var(--muted);font-size:13px}
 </style>
 <main>
   <header>
@@ -173,13 +183,31 @@ button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
     <p id="intro">Slide the tiles into order. Choose a difficulty to start.</p>
   </header>
   <section id="home" aria-label="Choose a difficulty">
-    <button id="daily" type="button"><span>Daily Puzzle</span><small id="daily-home-best">3 × 3 picture</small></button>
+    <button id="daily" type="button"><span>Daily Puzzle</span><small id="daily-home-best">4 × 4 picture</small></button>
     <div class="difficulties">
       <button class="difficulty easy" data-size="3" type="button"><strong>Easy</strong><span>3 × 3</span></button>
       <button class="difficulty medium" data-size="4" type="button"><strong>Medium</strong><span>4 × 4</span></button>
       <button class="difficulty hard" data-size="5" type="button"><strong>Hard</strong><span>5 × 5</span></button>
       <button class="difficulty extra" data-size="6" type="button"><strong>Extra Hard</strong><span>6 × 6</span></button>
     </div>
+    <button class="settings-button" id="open-statistics" type="button">Statistics</button>
+  </section>
+  <section id="statistics" aria-labelledby="statistics-title" hidden>
+    <div class="statistics-heading">
+      <h2 id="statistics-title" tabindex="-1">Statistics</h2>
+      <button class="settings-button" id="statistics-back" type="button">← Home</button>
+    </div>
+    <table class="statistics-table" aria-label="Solve statistics by board size">
+      <thead>
+        <tr>
+          <th scope="col">Board</th><th scope="col">Solves</th><th scope="col">100% solves</th>
+          <th scope="col">Fastest</th><th scope="col">Fastest 100%</th>
+        </tr>
+      </thead>
+      <tbody id="statistics-rows"></tbody>
+    </table>
+    <p class="daily-stat"><span>Fastest Daily Puzzle</span><span id="fastest-daily">—</span></p>
+    <p class="statistics-note">Daily solves are also included in the 4×4 totals.</p>
   </section>
   <section id="loading" tabindex="-1" aria-label="Preparing puzzle" hidden>
     <div class="loading-board" aria-hidden="true">
@@ -255,6 +283,10 @@ const loading = document.querySelector('#loading');
 const results = document.querySelector('#results');
 const resultTitle = document.querySelector('#result-title');
 const dailyButton = document.querySelector('#daily');
+const statistics = document.querySelector('#statistics');
+const openStatistics = document.querySelector('#open-statistics');
+const statisticsTitle = document.querySelector('#statistics-title');
+const statisticsRows = document.querySelector('#statistics-rows');
 const dailyHomeBest = document.querySelector('#daily-home-best');
 const dailyResult = document.querySelector('#daily-result');
 const shuffle = document.querySelector('#shuffle');
@@ -282,7 +314,10 @@ const artwork = [
 const themes = ['Default', 'Forest', 'Ocean', 'Midnight'];
 const preferenceKey = 'tile-shift-settings';
 const rotationKey = 'tile-shift-artwork-rotation';
-const dailyBestKey = 'tile-shift-daily-best';
+const dailyBestKey = 'tile-shift-daily-best-4x4';
+const statisticsKey = 'tile-shift-statistics';
+const dailySize = 4;
+const boardSizes = [3, 4, 5, 6];
 const instructions = status.textContent;
 const homeIntro = intro.textContent;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -291,6 +326,8 @@ const shuffleSteps = { 3: 16, 4: 22, 5: 28, 6: 32 };
 const minimumDistance = { 3: 8, 4: 13, 5: 18, 6: 23 };
 let width, solution, tiles, moves, won, selected;
 let dailyDate = null;
+let dailyBest;
+const solveStatistics = readStatistics();
 let optimalMoves, startedAt, resultTimeout;
 let tileElements, touchTap;
 let ignoreClicksUntil = 0;
@@ -514,9 +551,8 @@ function showResults(duration) {
   document.querySelector('#elapsed').textContent = minutes + ':' + String(seconds % 60).padStart(2, '0');
   dailyResult.hidden = !dailyDate;
   if (dailyDate) {
-    const best = saveDailyBest(duration);
     const medal = moves === optimalMoves ? 'Gold · ' : '';
-    dailyResult.textContent = `${medal}Daily Puzzle · Best: ${best.moves} moves`;
+    dailyResult.textContent = `${medal}Daily Puzzle · Best: ${dailyBest.moves} moves`;
   }
   intro.hidden = true;
   game.hidden = true;
@@ -626,6 +662,8 @@ function move(index) {
   }
   if (won) {
     const duration = performance.now() - startedAt;
+    recordSolve(duration);
+    if (dailyDate) dailyBest = saveDailyBest(duration);
     resultTimeout = setTimeout(() => showResults(duration), reducedMotion.matches ? 0 : 150);
   }
 }
@@ -746,6 +784,80 @@ async function newPuzzle() {
   back.focus();
 }
 
+function readStatistics() {
+  let saved;
+  try {
+    saved = JSON.parse(localStorage.getItem(statisticsKey));
+  } catch {
+    // Keep statistics in memory if storage is unavailable.
+  }
+  const validTime = value => Number.isFinite(value) && value >= 0 ? value : null;
+  const count = value => Number.isSafeInteger(value) && value >= 0 ? value : 0;
+  const sizes = Object.fromEntries(boardSizes.map(size => {
+    const entry = saved?.sizes?.[size];
+    const solves = count(entry?.solves);
+    return [size, {
+      solves,
+      perfect: Math.min(solves, count(entry?.perfect)),
+      fastest: validTime(entry?.fastest),
+      fastestPerfect: validTime(entry?.fastestPerfect),
+    }];
+  }));
+  return { sizes, fastestDaily: validTime(saved?.fastestDaily) };
+}
+
+function recordSolve(duration) {
+  const row = solveStatistics.sizes[width];
+  row.solves++;
+  row.fastest = Math.min(row.fastest ?? Infinity, duration);
+  if (moves === optimalMoves) {
+    row.perfect++;
+    row.fastestPerfect = Math.min(row.fastestPerfect ?? Infinity, duration);
+  }
+  if (dailyDate) {
+    solveStatistics.fastestDaily = Math.min(solveStatistics.fastestDaily ?? Infinity, duration);
+  }
+  try {
+    localStorage.setItem(statisticsKey, JSON.stringify(solveStatistics));
+  } catch {
+    // The current visit still shows its recorded solves.
+  }
+}
+
+function showStatistics() {
+  const time = duration => duration === null ? '—' : `${(duration / 1000).toFixed(2)} s`;
+  statisticsRows.replaceChildren(...boardSizes.map(size => {
+    const { solves, perfect, fastest, fastestPerfect } = solveStatistics.sizes[size];
+    const row = document.createElement('tr');
+    const label = document.createElement('th');
+    label.scope = 'row';
+    label.textContent = `${size}×${size}`;
+    row.append(label);
+    for (const value of [solves, perfect, time(fastest), time(fastestPerfect)]) {
+      const cell = document.createElement('td');
+      cell.textContent = value;
+      row.append(cell);
+    }
+    return row;
+  }));
+  document.querySelector('#fastest-daily').textContent = time(solveStatistics.fastestDaily);
+  home.hidden = true;
+  openSettings.hidden = true;
+  intro.hidden = true;
+  statistics.hidden = false;
+  statisticsTitle.focus();
+}
+
+openStatistics.addEventListener('click', showStatistics);
+document.querySelector('#statistics-back').addEventListener('click', () => {
+  statistics.hidden = true;
+  home.hidden = false;
+  openSettings.hidden = false;
+  intro.hidden = false;
+  refreshDailyButton();
+  openStatistics.focus();
+});
+
 function today() {
   return new Date().toISOString().slice(0, 10);
 }
@@ -778,7 +890,7 @@ function saveDailyBest(duration) {
 
 function refreshDailyButton() {
   const best = readDailyBest(today());
-  dailyHomeBest.textContent = best ? `Best: ${best.moves} moves` : '3 × 3 picture';
+  dailyHomeBest.textContent = best ? `Best: ${best.moves} moves` : `${dailySize} × ${dailySize} picture`;
 }
 
 function startPuzzle(button, size, date = null) {
@@ -800,7 +912,7 @@ function startPuzzle(button, size, date = null) {
 home.querySelectorAll('.difficulty').forEach(button => {
   button.addEventListener('click', () => startPuzzle(button, Number(button.dataset.size)));
 });
-dailyButton.addEventListener('click', () => startPuzzle(dailyButton, 3, today()));
+dailyButton.addEventListener('click', () => startPuzzle(dailyButton, dailySize, today()));
 refreshDailyButton();
 
 function instructionsForBoard(isPicture) {
