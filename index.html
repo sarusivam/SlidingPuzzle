@@ -94,12 +94,20 @@ button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 #open-settings{flex:none;white-space:nowrap}
 #open-settings,.settings-button{background:none;border:1px solid var(--border);border-radius:6px;padding:6px 11px;min-height:44px;color:inherit;font-size:14px;font-weight:650}
 #open-settings:hover,.settings-button:hover{background:var(--hover)}
-#settings{width:min(360px,calc(100% - 40px));padding:20px;border:1px solid var(--border);border-radius:10px;background:var(--paper);color:var(--text)}
-#settings::backdrop{background:#15182088}
+#settings,#preview{width:min(360px,calc(100% - 40px));padding:20px;border:1px solid var(--border);border-radius:10px;background:var(--paper);color:var(--text)}
+#settings::backdrop,#preview::backdrop{background:#15182088}
 .settings-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
 .settings-heading h2{margin:0;font-size:22px}
 .settings-option{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding:12px 0}
 .settings-option:last-child{padding-bottom:0}
+.game-heading{display:flex;justify-content:space-between;gap:10px}
+#preview{width:min(440px,calc(100% - 32px))}
+#picture-reference{display:block;width:100%;height:auto;aspect-ratio:1;border-radius:6px;object-fit:cover}
+#board[aria-busy="true"] .tile{visibility:hidden}
+#board[data-picture] .tile{
+  background-image:var(--art);background-size:calc(var(--width) * 100%) calc(var(--width) * 100%);
+  background-position:var(--tile-x) var(--tile-y);color:transparent;
+}
 </style>
 <main>
   <header>
@@ -118,7 +126,10 @@ button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
     </div>
   </section>
   <section id="game" aria-label="Play Tile Shift" hidden>
-    <div class="game-heading"><button id="back" type="button">← Home</button></div>
+    <div class="game-heading">
+      <button id="back" type="button">← Home</button>
+      <button class="settings-button" id="open-preview" type="button" aria-haspopup="dialog" hidden>Preview image</button>
+    </div>
     <div class="controls">
       <span id="moves">0 moves</span>
       <button id="shuffle" type="button">New puzzle</button>
@@ -146,6 +157,13 @@ button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
       <form method="dialog"><button class="settings-button" type="submit">Done</button></form>
     </div>
     <div class="settings-option">
+      <label for="mode">Puzzle mode</label>
+      <select class="settings-button" id="mode">
+        <option value="picture">Picture</option>
+        <option value="numbers">Numbers</option>
+      </select>
+    </div>
+    <div class="settings-option">
       <span id="sound-label">Sound</span>
       <button class="settings-button" id="sound" type="button" aria-labelledby="sound-label" aria-pressed="true">On</button>
     </div>
@@ -153,6 +171,13 @@ button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
       <span id="theme-label">Color theme</span>
       <button class="settings-button" id="theme" type="button" aria-labelledby="theme-label theme" aria-live="polite">Default</button>
     </div>
+  </dialog>
+  <dialog id="preview" aria-labelledby="preview-title">
+    <div class="settings-heading">
+      <h2 id="preview-title">Puzzle image</h2>
+      <form method="dialog"><button class="settings-button" type="submit">Done</button></form>
+    </div>
+    <img id="picture-reference" width="960" height="960" alt="">
   </dialog>
 </main>
 <script>
@@ -170,6 +195,16 @@ const settings = document.querySelector('#settings');
 const openSettings = document.querySelector('#open-settings');
 const sound = document.querySelector('#sound');
 const theme = document.querySelector('#theme');
+const mode = document.querySelector('#mode');
+const preview = document.querySelector('#preview');
+const openPreview = document.querySelector('#open-preview');
+const referenceImage = document.querySelector('#picture-reference');
+const artwork = [
+  { file: 'flower-shop', alt: 'A flower shop with a striped awning and buckets of blooms' },
+  { file: 'lighthouse', alt: 'A lighthouse, coastal wildflowers, and boats beyond the headland' },
+  { file: 'fruit-table', alt: 'Sliced fruit and blue pottery on a patterned table' },
+  { file: 'alpine-village', alt: 'Colorful village houses and terraced gardens below alpine peaks' },
+];
 const themes = ['Default', 'Forest', 'Ocean', 'Midnight'];
 const preferenceKey = 'tile-shift-settings';
 const instructions = status.textContent;
@@ -181,6 +216,8 @@ const minimumDistance = { 3: 8, 4: 13, 5: 18, 6: 23 };
 let width, solution, tiles, moves, won, selected;
 let optimalMoves, startedAt, resultTimeout;
 let soundEnabled = true;
+let puzzleMode = 'picture';
+let artworkIndex = -1;
 let themeIndex = 0;
 const slideDuration = 100;
 
@@ -377,6 +414,12 @@ function render(focusTile) {
     cell.className = 'tile';
     cell.textContent = tile;
     cell.dataset.tile = tile;
+    if (puzzleMode === 'picture') {
+      const position = tile - 1;
+      const step = 100 / (width - 1);
+      cell.style.setProperty('--tile-x', `${(position % width) * step}%`);
+      cell.style.setProperty('--tile-y', `${Math.floor(position / width) * step}%`);
+    }
     cell.dataset.movable = !won && available.includes(index);
     let touchStart;
     let touchHandled = false;
@@ -403,7 +446,7 @@ function render(focusTile) {
 
 function move(index) {
   const gap = tiles.indexOf(0);
-  if (won || !neighbors(gap).includes(index)) return;
+  if (won || board.hasAttribute('aria-busy') || !neighbors(gap).includes(index)) return;
   playSlide();
   const focusTile = board.contains(document.activeElement) ? document.activeElement.dataset.tile : null;
   const origin = board.children[index].getBoundingClientRect();
@@ -427,8 +470,41 @@ function move(index) {
   }
 }
 
+function loadArtwork() {
+  delete board.dataset.picture;
+  openPreview.hidden = true;
+  board.removeAttribute('aria-busy');
+  if (puzzleMode !== 'picture') return;
+  board.setAttribute('aria-busy', 'true');
+  // Pick a different picture from the previous round.
+  const offset = 1 + Math.floor(Math.random() * (artwork.length - (artworkIndex < 0 ? 0 : 1)));
+  artworkIndex = (artworkIndex + offset) % artwork.length;
+  const { file, alt } = artwork[artworkIndex];
+  referenceImage.alt = alt;
+  referenceImage.src = `images/${file}.webp`;
+  board.style.setProperty('--art', `url("images/${file}.webp")`);
+}
+
+referenceImage.addEventListener('load', () => {
+  if (puzzleMode !== 'picture' || !board.hasAttribute('aria-busy')) return;
+  board.dataset.picture = '';
+  board.removeAttribute('aria-busy');
+  openPreview.hidden = false;
+  status.textContent = instructions;
+  startedAt = performance.now();
+});
+referenceImage.addEventListener('error', () => {
+  if (!board.hasAttribute('aria-busy')) return;
+  board.removeAttribute('aria-busy');
+  intro.textContent = `Put tiles 1–${solution.length - 1} in order, with the gap at the bottom right.`;
+  status.textContent = 'The picture could not load. You can still solve this puzzle with numbers.';
+  startedAt = performance.now();
+});
+openPreview.addEventListener('click', () => preview.showModal());
+
 function newPuzzle() {
   clearTimeout(resultTimeout);
+  loadArtwork();
   do {
     tiles = [...solution];
     let gap = tiles.indexOf(0);
@@ -445,7 +521,7 @@ function newPuzzle() {
   } while (optimalMoves < minimumDistance[width]);
   moves = 0;
   won = false;
-  status.textContent = instructions;
+  status.textContent = puzzleMode === 'picture' ? 'Loading picture…' : instructions;
   render();
   startedAt = performance.now();
 }
@@ -470,10 +546,13 @@ home.querySelectorAll('button').forEach(button => {
 
 function instructionsForBoard() {
   intro.hidden = false;
-  intro.textContent = `Put tiles 1–${solution.length - 1} in order, with the gap at the bottom right.`;
+  intro.textContent = puzzleMode === 'picture'
+    ? 'Rebuild the picture with the empty square at the bottom right.'
+    : `Put tiles 1–${solution.length - 1} in order, with the gap at the bottom right.`;
 }
 
 function showHome() {
+  board.removeAttribute('aria-busy');
   delete title.dataset.size;
   clearTimeout(resultTimeout);
   results.hidden = true;
@@ -496,6 +575,7 @@ document.querySelector('#again').addEventListener('click', () => {
 });
 
 function updateSettings() {
+  mode.value = puzzleMode;
   sound.textContent = soundEnabled ? 'On' : 'Off';
   sound.setAttribute('aria-pressed', String(soundEnabled));
   const name = themes[themeIndex];
@@ -507,6 +587,7 @@ try {
   const saved = JSON.parse(localStorage.getItem(preferenceKey));
   if (saved) {
     soundEnabled = saved.soundEnabled !== false;
+    puzzleMode = saved.puzzleMode === 'numbers' ? 'numbers' : 'picture';
     themeIndex = Math.max(0, themes.indexOf(saved.theme));
   }
 } catch {
@@ -517,7 +598,7 @@ updateSettings();
 function saveSettings() {
   updateSettings();
   try {
-    localStorage.setItem(preferenceKey, JSON.stringify({ soundEnabled, theme: themes[themeIndex] }));
+    localStorage.setItem(preferenceKey, JSON.stringify({ soundEnabled, theme: themes[themeIndex], puzzleMode }));
   } catch {
     // The current game retains the preferences in memory.
   }
@@ -536,10 +617,15 @@ theme.addEventListener('click', () => {
   saveSettings();
 });
 
+mode.addEventListener('change', () => {
+  puzzleMode = mode.value;
+  saveSettings();
+});
+
 document.querySelector('#shuffle').addEventListener('click', newPuzzle);
 document.addEventListener('keydown', event => {
   const offsets = { ArrowUp: width, ArrowDown: -width, ArrowLeft: 1, ArrowRight: -1 };
-  if (game.hidden || settings.open || !Object.hasOwn(offsets, event.key) || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (game.hidden || settings.open || preview.open || !Object.hasOwn(offsets, event.key) || event.ctrlKey || event.metaKey || event.altKey) return;
   event.preventDefault();
   move(tiles.indexOf(0) + offsets[event.key]);
 });
