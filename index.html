@@ -154,6 +154,11 @@ button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .daily-note{margin:0 0 16px;color:var(--muted);font-size:14px}
 @media (min-width:560px) and (max-height:560px){
   body{padding-block:12px}
+  main:has(#home:not([hidden])) header{margin-bottom:12px}
+  main:has(#home:not([hidden])) h1{font-size:36px}
+  #home #daily,#home .difficulty{min-height:44px;padding-block:7px}
+  #home .difficulties{gap:7px;margin-top:12px}
+  #home #open-statistics{margin-top:10px}
   main:has(#game:not([hidden])){width:min(100%,680px)}
   main:has(#game:not([hidden])) header{margin-bottom:12px}
   main:has(#game:not([hidden])) h1{font-size:36px}
