@@ -51,7 +51,7 @@ button{cursor:pointer;font:inherit;touch-action:manipulation}
 button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 #status{min-height:24px;margin-top:15px;color:var(--status);font-size:14px}
 .tile{position:relative}
-.difficulties{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:22px}
+.difficulties{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-top:22px}
 .difficulty{
   display:flex;align-items:center;justify-content:space-between;gap:8px;
   min-height:52px;padding:10px 15px;text-align:left;
@@ -71,7 +71,7 @@ button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .extra{--accent:var(--extra-title);--fill-start:#f2eaf8;--fill-end:#d8bde9;--night-start:#392e48;--night-end:#573c6b}
 :root[data-theme="midnight"] .difficulty{--fill-start:var(--night-start);--fill-end:var(--night-end)}
 @media(max-width:390px){
-  .difficulties{grid-template-columns:1fr;gap:10px}
+  .difficulties{gap:10px}
   header{margin-bottom:18px}
 }
 @media(prefers-reduced-motion:reduce){
