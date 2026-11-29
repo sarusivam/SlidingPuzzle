@@ -109,10 +109,10 @@ button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
   background-position:var(--tile-x) var(--tile-y);color:transparent;
 }
 @keyframes slide-tile{
-  from{transform:translate(var(--slide-x),var(--slide-y))}
-  to{transform:translate(0,0)}
+  from{z-index:1;transform:translate(var(--slide-x),var(--slide-y))}
+  to{z-index:1;transform:translate(0,0)}
 }
-.tile.sliding{z-index:1;animation:slide-tile 100ms cubic-bezier(.2,.75,.35,1)}
+.tile.sliding{animation:slide-tile 100ms cubic-bezier(.2,.75,.35,1)}
 </style>
 <main>
   <header>
@@ -220,6 +220,8 @@ const shuffleSteps = { 3: 16, 4: 22, 5: 28, 6: 32 };
 const minimumDistance = { 3: 8, 4: 13, 5: 18, 6: 23 };
 let width, solution, tiles, moves, won, selected;
 let optimalMoves, startedAt, resultTimeout;
+let tileElements, touchTap;
+let ignoreClicksUntil = 0;
 let soundEnabled = true;
 let puzzleMode = 'picture';
 let artworkIndex = -1;
@@ -418,9 +420,20 @@ function isSolved() {
   return tiles.every((tile, index) => tile === solution[index]);
 }
 
-function render(focusTile) {
+function positionTiles() {
   const available = neighbors(tiles.indexOf(0));
-  board.replaceChildren(...tiles.map((tile, index) => {
+  tiles.forEach((tile, index) => {
+    const cell = tileElements[tile];
+    cell.style.gridRowStart = Math.floor(index / width) + 1;
+    cell.style.gridColumnStart = index % width + 1;
+    if (tile) cell.dataset.movable = !won && available.includes(index);
+  });
+  counter.textContent = moves + (moves === 1 ? ' move' : ' moves');
+}
+
+function render() {
+  touchTap = undefined;
+  tileElements = Array.from({ length: solution.length }, (_, tile) => {
     const cell = document.createElement(tile ? 'button' : 'div');
     if (!tile) {
       cell.className = 'empty';
@@ -438,26 +451,61 @@ function render(focusTile) {
       cell.style.setProperty('--tile-x', `${(position % width) * step}%`);
       cell.style.setProperty('--tile-y', `${Math.floor(position / width) * step}%`);
     }
-    cell.dataset.movable = !won && available.includes(index);
-    cell.addEventListener('click', () => move(index));
     return cell;
-  }));
-  if (focusTile) board.querySelector('[data-tile="' + focusTile + '"]').focus({ preventScroll: true });
-  counter.textContent = moves + (moves === 1 ? ' move' : ' moves');
+  });
+  positionTiles();
+  board.replaceChildren(...tiles.map(tile => tileElements[tile]));
 }
+
+board.addEventListener('touchstart', event => {
+  touchTap = undefined;
+  const cell = event.target.closest('.tile');
+  if (!cell || event.touches.length !== 1) return;
+  const { identifier, clientX, clientY } = event.changedTouches[0];
+  touchTap = { cell, identifier, clientX, clientY };
+}, { passive: true });
+
+board.addEventListener('touchcancel', () => { touchTap = undefined; });
+board.addEventListener('touchend', event => {
+  if (!touchTap) return;
+  const { cell, identifier, clientX, clientY } = touchTap;
+  const released = Array.from(event.changedTouches).find(touch => touch.identifier === identifier);
+  if (!released) return;
+  touchTap = undefined;
+  if (event.cancelable) event.preventDefault();
+  // Some browsers or wrappers still send a compatibility click after a touch.
+  ignoreClicksUntil = performance.now() + 700;
+  if (Math.hypot(released.clientX - clientX, released.clientY - clientY) > 12) return;
+  move(tiles.indexOf(Number(cell.dataset.tile)));
+}, { passive: false });
+
+board.addEventListener('pointerdown', event => {
+  if (event.pointerType === 'mouse' && !event.sourceCapabilities?.firesTouchEvents) {
+    ignoreClicksUntil = 0;
+  }
+});
+
+board.addEventListener('click', event => {
+  const cell = event.target.closest('.tile');
+  if (!cell) return;
+  const followsTouch = performance.now() < ignoreClicksUntil;
+  if (followsTouch && (event.detail || event.sourceCapabilities?.firesTouchEvents)) return;
+  move(tiles.indexOf(Number(cell.dataset.tile)));
+});
 
 function move(index) {
   const gap = tiles.indexOf(0);
   if (won || board.hasAttribute('aria-busy') || !neighbors(gap).includes(index)) return;
-  const focusTile = board.contains(document.activeElement) ? document.activeElement.dataset.tile : null;
-  const origin = board.children[index].getBoundingClientRect();
+  const moved = tileElements[tiles[index]];
+  const animate = !reducedMotion.matches;
+  playSlide();
+  const origin = animate ? moved.getBoundingClientRect() : null;
+  moved.classList.remove('sliding');
   swap(gap, index);
   moves++;
   won = isSolved();
-  playSlide();
-  render(focusTile);
-  const moved = board.children[gap];
-  if (!reducedMotion.matches) {
+  positionTiles();
+  if (animate) {
     const destination = moved.getBoundingClientRect();
     moved.style.setProperty('--slide-x', `${origin.left - destination.left}px`);
     moved.style.setProperty('--slide-y', `${origin.top - destination.top}px`);
