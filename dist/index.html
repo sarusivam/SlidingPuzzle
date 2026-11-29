@@ -13,37 +13,116 @@ p{margin:0}
 .controls{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:12px}
 #moves{font-variant-numeric:tabular-nums;font-weight:700}
 button{cursor:pointer;font:inherit}
-#shuffle{background:none;border:1px solid #6b7360;border-radius:100px;padding:7px 16px;color:inherit;font-weight:650}
-#shuffle:hover{background:#e5e7d6}
-#board{display:grid;grid-template-columns:repeat(4,1fr);gap:clamp(5px,2vw,10px);border-radius:22px;background:#26382d;padding:clamp(10px,3vw,18px);box-shadow:0 12px 25px #25362824;touch-action:manipulation}
+.controls button,#back{background:none;border:1px solid #6b7360;border-radius:100px;padding:7px 16px;color:inherit;font-weight:650}
+.controls button:hover,#back:hover{background:#e5e7d6}
+#board{display:grid;grid-template-columns:repeat(var(--width),minmax(0,1fr));gap:clamp(5px,2vw,10px);border-radius:22px;background:#26382d;padding:clamp(10px,3vw,18px);box-shadow:0 12px 25px #25362824;touch-action:manipulation}
 .tile,.empty{aspect-ratio:1;min-width:0;border-radius:clamp(6px,2vw,13px)}
 .tile{border:0;background:#edd6a6;color:#293329;font:700 clamp(24px,7vw,42px)/1 Georgia,serif;box-shadow:inset 0 -4px #0002}
 .tile[data-row="1"]{background:#f1e7cc}
 .tile[data-row="2"]{background:#d5ddb4}
 .tile[data-row="3"]{background:#edb292}
 .tile[data-row="4"]{background:#c6c8e4}
-.tile[data-movable="true"]:hover{filter:brightness(1.12);transform:translateY(-2px)}
+.tile[data-movable="true"]:hover{filter:brightness(1.12)}
 .empty{background:#18261e;box-shadow:inset 0 2px 5px #0004;outline:1px dashed #718473;outline-offset:-6px}
 button:focus-visible{outline:3px solid #943b27;outline-offset:2px}
 #status{min-height:24px;margin-top:15px;color:#485443;font-size:14px}
+.tile[data-row="5"]{background:#f1d3aa}
+.tile{position:relative}
+.difficulties{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:26px}
+.difficulty{display:grid;gap:5px;text-align:left;padding:clamp(12px,4vw,22px);border:1px solid #24291f22;border-radius:17px;color:var(--ink);background:var(--card);box-shadow:inset 0 -4px #24291f16}
+.difficulty:hover{filter:brightness(1.06)}
+.difficulty strong{font:700 clamp(19px,5vw,27px)/1.12 Georgia,serif}
+.difficulty span{font-weight:650}
+.easy{--card:#d8e8cf;--ink:#23462e}
+.medium{--card:#f5df9d;--ink:#554315}
+.hard{--card:#f0c0a6;--ink:#662c1f}
+.extra{--card:#e1d5ed;--ink:#4b2e61}
+.game-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}
+#level{border-radius:100px;background:var(--card);color:var(--ink);padding:5px 11px;font-size:14px;font-weight:700}
+.actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}
+.controls button,#back{font-size:14px;padding:6px 11px}
+#moves{white-space:nowrap}
 </style>
 <main>
   <header>
     <h1>Tile Shift</h1>
-    <p>Slide neighboring tiles into the empty square. Put 1–15 in order, with the gap at the bottom right.</p>
+    <p id="intro">Slide the tiles into order. Choose a difficulty to start.</p>
   </header>
-  <div class="controls"><span id="moves">0 moves</span><button id="shuffle" type="button">New puzzle</button></div>
-  <div id="board" role="group" aria-label="4 by 4 sliding puzzle"></div>
-  <p id="status" role="status">Tap a tile next to the gap or use the arrow keys.</p>
+  <section id="home" aria-label="Choose a difficulty">
+    <div class="difficulties">
+      <button class="difficulty easy" data-size="2" type="button"><strong>Easy</strong><span>2 × 2</span></button>
+      <button class="difficulty medium" data-size="3" type="button"><strong>Medium</strong><span>3 × 3</span></button>
+      <button class="difficulty hard" data-size="4" type="button"><strong>Hard</strong><span>4 × 4</span></button>
+      <button class="difficulty extra" data-size="5" type="button"><strong>Extra Hard</strong><span>5 × 5</span></button>
+    </div>
+  </section>
+  <section id="game" aria-label="Play Tile Shift" hidden>
+    <div class="game-heading"><button id="back" type="button">← Difficulties</button><span id="level"></span></div>
+    <div class="controls">
+      <span id="moves">0 moves</span>
+      <div class="actions">
+        <button id="sound" type="button">Sound on</button>
+        <button id="shuffle" type="button">New puzzle</button>
+      </div>
+    </div>
+    <div id="board" role="group"></div>
+    <p id="status" role="status">Tap a tile next to the gap or use the arrow keys.</p>
+  </section>
 </main>
 <script>
-const width = 4;
-const solution = Array.from({ length: 16 }, (_, index) => (index + 1) % 16);
 const board = document.querySelector('#board');
 const counter = document.querySelector('#moves');
 const status = document.querySelector('#status');
+const home = document.querySelector('#home');
+const game = document.querySelector('#game');
+const intro = document.querySelector('#intro');
+const level = document.querySelector('#level');
+const back = document.querySelector('#back');
+const sound = document.querySelector('#sound');
 const instructions = status.textContent;
-let tiles, moves, won;
+const homeIntro = intro.textContent;
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const shuffleSteps = { 2: 4, 3: 18, 4: 36, 5: 65 };
+let width, solution, tiles, moves, won, selected;
+let audio, noise;
+let soundEnabled = true;
+
+function playSlide() {
+  const Audio = window.AudioContext || window.webkitAudioContext;
+  if (!soundEnabled || !Audio) return;
+  audio ??= new Audio();
+  if (audio.state === 'suspended') audio.resume().catch(() => {});
+  const now = audio.currentTime;
+  if (!noise) {
+    noise = audio.createBuffer(1, Math.ceil(audio.sampleRate * 0.12), audio.sampleRate);
+    const samples = noise.getChannelData(0);
+    for (let index = 0; index < samples.length; index++) samples[index] = Math.random() * 2 - 1;
+  }
+  const scrape = audio.createBufferSource();
+  scrape.buffer = noise;
+  const filter = audio.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.setValueAtTime(950, now);
+  filter.frequency.exponentialRampToValueAtTime(340, now + 0.1);
+  const sweep = audio.createGain();
+  sweep.gain.setValueAtTime(0, now);
+  sweep.gain.linearRampToValueAtTime(0.20, now + 0.025);
+  sweep.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+  scrape.connect(filter).connect(sweep).connect(audio.destination);
+  scrape.start(now);
+
+  const snap = audio.createOscillator();
+  const impact = audio.createGain();
+  const landing = now + (reducedMotion.matches ? 0 : 0.11);
+  snap.frequency.setValueAtTime(320, landing);
+  snap.frequency.exponentialRampToValueAtTime(135, landing + 0.038);
+  impact.gain.setValueAtTime(0, landing);
+  impact.gain.linearRampToValueAtTime(0.19, landing + 0.005);
+  impact.gain.exponentialRampToValueAtTime(0.001, landing + 0.055);
+  snap.connect(impact).connect(audio.destination);
+  snap.start(landing);
+  snap.stop(landing + 0.06);
+}
 
 function neighbors(index) {
   return [
@@ -89,10 +168,22 @@ function move(index) {
   const gap = tiles.indexOf(0);
   if (won || !neighbors(gap).includes(index)) return;
   const focusTile = board.contains(document.activeElement) ? document.activeElement.dataset.tile : null;
+  const origin = board.children[index].getBoundingClientRect();
   swap(gap, index);
   moves++;
   won = isSolved();
   render(focusTile);
+  const moved = board.children[gap];
+  if (!reducedMotion.matches && moved.animate) {
+    const destination = moved.getBoundingClientRect();
+    const x = origin.left - destination.left;
+    const y = origin.top - destination.top;
+    moved.animate([
+      { transform: `translate(${x}px, ${y}px)`, zIndex: 1 },
+      { transform: 'translate(0, 0)', zIndex: 1 },
+    ], { duration: 130, easing: 'cubic-bezier(.2,.75,.35,1)' });
+  }
+  playSlide();
   if (won) status.textContent = 'Solved in ' + counter.textContent + '!';
 }
 
@@ -101,7 +192,8 @@ function newPuzzle() {
   let gap = tiles.indexOf(0);
   let previous = -1;
   do {
-    for (let step = 0; step < 36; step++) {
+    const steps = shuffleSteps[width] + Math.floor(Math.random() * 4);
+    for (let step = 0; step < steps; step++) {
       const choices = neighbors(gap).filter(index => index !== previous);
       const next = choices[Math.floor(Math.random() * choices.length)];
       swap(gap, next);
@@ -115,13 +207,41 @@ function newPuzzle() {
   render();
 }
 
+home.querySelectorAll('button').forEach(button => {
+  button.addEventListener('click', () => {
+    selected = button;
+    width = Number(button.dataset.size);
+    solution = Array.from({ length: width ** 2 }, (_, index) => (index + 1) % (width ** 2));
+    board.style.setProperty('--width', width);
+    board.setAttribute('aria-label', `${width} by ${width} sliding puzzle`);
+    level.className = button.classList[1];
+    level.textContent = button.querySelector('strong').textContent + ` · ${width} × ${width}`;
+    intro.textContent = `Put tiles 1–${solution.length - 1} in order, with the gap at the bottom right.`;
+    home.hidden = true;
+    game.hidden = false;
+    newPuzzle();
+    back.focus();
+  });
+});
+
+back.addEventListener('click', () => {
+  game.hidden = true;
+  home.hidden = false;
+  intro.textContent = homeIntro;
+  selected.focus();
+});
+
+sound.addEventListener('click', () => {
+  soundEnabled = !soundEnabled;
+  sound.textContent = soundEnabled ? 'Sound on' : 'Sound off';
+});
+
 document.querySelector('#shuffle').addEventListener('click', newPuzzle);
 document.addEventListener('keydown', event => {
   const offsets = { ArrowUp: width, ArrowDown: -width, ArrowLeft: 1, ArrowRight: -1 };
-  if (!Object.hasOwn(offsets, event.key) || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (game.hidden || !Object.hasOwn(offsets, event.key) || event.ctrlKey || event.metaKey || event.altKey) return;
   event.preventDefault();
   move(tiles.indexOf(0) + offsets[event.key]);
 });
-newPuzzle();
 </script>
 </html>
