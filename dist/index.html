@@ -5,34 +5,30 @@
 <title>Tile Shift</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;min-height:100svh;display:grid;place-items:center;background:#f7f1e5;color:#24291f;font:16px/1.5 system-ui,sans-serif;padding:32px 20px}
+body{margin:0;min-height:100svh;display:grid;place-items:center;background:#f7f6f2;color:#282a26;font:16px/1.5 system-ui,sans-serif;padding:32px 20px}
 main{width:min(100%,460px)}
 header{margin-bottom:24px}
-h1{font:700 clamp(52px,12vw,80px)/.94 Georgia,serif;letter-spacing:-.075em;margin:0 0 16px}
+h1{font:650 clamp(36px,8vw,52px)/1.04 system-ui,sans-serif;letter-spacing:-.06em;margin:0 0 12px}
 p{margin:0}
 .controls{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:12px}
 #moves{font-variant-numeric:tabular-nums;font-weight:700}
 button{cursor:pointer;font:inherit}
 .controls button,#back{background:none;border:1px solid #6b7360;border-radius:100px;padding:7px 16px;color:inherit;font-weight:650}
 .controls button:hover,#back:hover{background:#e5e7d6}
-#board{display:grid;grid-template-columns:repeat(var(--width),minmax(0,1fr));gap:clamp(5px,2vw,10px);border-radius:22px;background:#26382d;padding:clamp(10px,3vw,18px);box-shadow:0 12px 25px #25362824;touch-action:manipulation}
-.tile,.empty{aspect-ratio:1;min-width:0;border-radius:clamp(6px,2vw,13px)}
-.tile{border:0;background:#edd6a6;color:#293329;font:700 clamp(24px,7vw,42px)/1 Georgia,serif;box-shadow:inset 0 -4px #0002}
-.tile[data-row="1"]{background:#f1e7cc}
-.tile[data-row="2"]{background:#d5ddb4}
-.tile[data-row="3"]{background:#edb292}
-.tile[data-row="4"]{background:#c6c8e4}
+#board{display:grid;grid-template-columns:repeat(var(--width),minmax(0,1fr));gap:clamp(5px,2vw,10px);border-radius:10px;background:#333932;padding:clamp(10px,3vw,18px);touch-action:manipulation}
+.tile,.empty{aspect-ratio:1;min-width:0;border-radius:5px}
+.tile{border:0;background:#f0eadc;color:#293329;font:600 clamp(20px,6vw,36px)/1 system-ui,sans-serif;box-shadow:inset 0 -2px #0002}
 .tile[data-movable="true"]:hover{filter:brightness(1.12)}
 .empty{background:#18261e;box-shadow:inset 0 2px 5px #0004;outline:1px dashed #718473;outline-offset:-6px}
 button:focus-visible{outline:3px solid #943b27;outline-offset:2px}
 #status{min-height:24px;margin-top:15px;color:#485443;font-size:14px}
-.tile[data-row="5"]{background:#f1d3aa}
 .tile{position:relative}
-.difficulties{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:26px}
-.difficulty{display:grid;gap:5px;text-align:left;padding:clamp(12px,4vw,22px);border:1px solid #24291f22;border-radius:17px;color:var(--ink);background:var(--card);box-shadow:inset 0 -4px #24291f16}
-.difficulty:hover{filter:brightness(1.06)}
-.difficulty strong{font:700 clamp(19px,5vw,27px)/1.12 Georgia,serif}
-.difficulty span{font-weight:650}
+.difficulties{display:grid;margin-top:24px;border-top:1px solid #d7d8d0}
+.difficulty{display:grid;grid-template-columns:12px 1fr auto;gap:12px;align-items:center;text-align:left;padding:15px 8px;border:0;border-bottom:1px solid #d7d8d0;color:inherit;background:transparent}
+.difficulty::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--ink)}
+.difficulty:hover{background:var(--card)}
+.difficulty strong{font-weight:650}
+.difficulty span{color:#4f564b;font-variant-numeric:tabular-nums}
 .easy{--card:#d8e8cf;--ink:#23462e}
 .medium{--card:#f5df9d;--ink:#554315}
 .hard{--card:#f0c0a6;--ink:#662c1f}
@@ -42,6 +38,15 @@ button:focus-visible{outline:3px solid #943b27;outline-offset:2px}
 .actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}
 .controls button,#back{font-size:14px;padding:6px 11px}
 #moves{white-space:nowrap}
+#results h2{font-size:26px;letter-spacing:-.035em;margin:0 0 16px}
+.results-list{margin:0 0 20px;border-top:1px solid #d7d8d0}
+.results-list div{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:12px 0;border-bottom:1px solid #d7d8d0}
+.results-list dd{margin:0;font-weight:650;font-variant-numeric:tabular-nums}
+.results-note{margin-bottom:22px;color:#4f564b;font-size:14px}
+.result-actions{display:flex;gap:8px;flex-wrap:wrap}
+.result-actions button{border:1px solid #6b7360;border-radius:6px;padding:8px 12px;color:inherit;background:transparent}
+.result-actions button:hover{background:#e5e7d6}
+.result-actions button:first-child{background:#333932;color:#fff}
 </style>
 <main>
   <header>
@@ -68,6 +73,20 @@ button:focus-visible{outline:3px solid #943b27;outline-offset:2px}
     <div id="board" role="group"></div>
     <p id="status" role="status">Tap a tile next to the gap or use the arrow keys.</p>
   </section>
+  <section id="results" aria-labelledby="result-title" hidden>
+    <h2 id="result-title" tabindex="-1">Puzzle solved</h2>
+    <dl class="results-list">
+      <div><dt>Accuracy</dt><dd id="accuracy"></dd></div>
+      <div><dt>Fewest possible moves</dt><dd id="optimal"></dd></div>
+      <div><dt>Your moves</dt><dd id="used"></dd></div>
+      <div><dt>Time</dt><dd id="elapsed"></dd></div>
+    </dl>
+    <p class="results-note">Accuracy is the fewest possible moves divided by your moves.</p>
+    <div class="result-actions">
+      <button id="again" type="button">Play again</button>
+      <button id="result-back" type="button">Difficulties</button>
+    </div>
+  </section>
 </main>
 <script>
 const board = document.querySelector('#board');
@@ -75,6 +94,8 @@ const counter = document.querySelector('#moves');
 const status = document.querySelector('#status');
 const home = document.querySelector('#home');
 const game = document.querySelector('#game');
+const results = document.querySelector('#results');
+const resultTitle = document.querySelector('#result-title');
 const intro = document.querySelector('#intro');
 const level = document.querySelector('#level');
 const back = document.querySelector('#back');
@@ -82,9 +103,11 @@ const sound = document.querySelector('#sound');
 const instructions = status.textContent;
 const homeIntro = intro.textContent;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-const shuffleSteps = { 2: 4, 3: 18, 4: 36, 5: 65 };
+// Limit the shuffle depth so the exact search stays responsive on large boards.
+const shuffleSteps = { 2: 4, 3: 16, 4: 22, 5: 28 };
+const minimumDistance = { 2: 3, 3: 8, 4: 13, 5: 18 };
 let width, solution, tiles, moves, won, selected;
-let audio, noise;
+let audio, noise, optimalMoves, startedAt, resultTimeout;
 let soundEnabled = true;
 
 function playSlide() {
@@ -133,6 +156,55 @@ function neighbors(index) {
   ].filter(position => position >= 0 && position < solution.length);
 }
 
+function shortestSolution() {
+  const positions = tiles.slice();
+  const cells = positions.map((_, index) => neighbors(index));
+  const distance = solution.map(tile => positions.map((_, index) => {
+    const goal = tile - 1;
+    return Math.abs(index % width - goal % width) +
+      Math.abs(Math.floor(index / width) - Math.floor(goal / width));
+  }));
+  const initial = positions.reduce((sum, tile, index) => sum + (tile ? distance[tile - 1][index] : 0), 0);
+
+  // Manhattan distance never overestimates. Search in increasing cost bounds.
+  function search(gap, previous, remaining, heuristic) {
+    if (heuristic > remaining) return false;
+    if (heuristic === 0) return true;
+    for (const next of cells[gap]) {
+      if (next === previous) continue;
+      const tile = positions[next];
+      const costs = distance[tile - 1];
+      positions[gap] = tile;
+      positions[next] = 0;
+      const solved = search(next, gap, remaining - 1, heuristic - costs[next] + costs[gap]);
+      positions[next] = tile;
+      positions[gap] = 0;
+      if (solved) return true;
+    }
+    return false;
+  }
+
+  const gap = positions.indexOf(0);
+  // Each move changes the Manhattan total by one, so opposite parity is impossible.
+  for (let bound = initial; ; bound += 2) {
+    if (search(gap, -1, bound, initial)) return bound;
+  }
+}
+
+function showResults(duration) {
+  const seconds = Math.floor(duration / 1000);
+  const minutes = Math.floor(seconds / 60);
+  const accuracy = (100 * optimalMoves / moves).toFixed(1).replace(/\.0$/, '');
+  document.querySelector('#accuracy').textContent = accuracy + '%';
+  document.querySelector('#optimal').textContent = optimalMoves;
+  document.querySelector('#used').textContent = moves;
+  document.querySelector('#elapsed').textContent = minutes + ':' + String(seconds % 60).padStart(2, '0');
+  intro.textContent = level.textContent;
+  game.hidden = true;
+  results.hidden = false;
+  resultTitle.focus();
+}
+
 function swap(first, second) {
   [tiles[first], tiles[second]] = [tiles[second], tiles[first]];
 }
@@ -155,7 +227,6 @@ function render(focusTile) {
     cell.className = 'tile';
     cell.textContent = tile;
     cell.dataset.tile = tile;
-    cell.dataset.row = Math.ceil(tile / width);
     cell.dataset.movable = !won && available.includes(index);
     cell.addEventListener('click', () => move(index));
     return cell;
@@ -184,14 +255,18 @@ function move(index) {
     ], { duration: 130, easing: 'cubic-bezier(.2,.75,.35,1)' });
   }
   playSlide();
-  if (won) status.textContent = 'Solved in ' + counter.textContent + '!';
+  if (won) {
+    const duration = performance.now() - startedAt;
+    resultTimeout = setTimeout(() => showResults(duration), reducedMotion.matches ? 0 : 150);
+  }
 }
 
 function newPuzzle() {
-  tiles = [...solution];
-  let gap = tiles.indexOf(0);
-  let previous = -1;
+  clearTimeout(resultTimeout);
   do {
+    tiles = [...solution];
+    let gap = tiles.indexOf(0);
+    let previous = -1;
     const steps = shuffleSteps[width] + Math.floor(Math.random() * 4);
     for (let step = 0; step < steps; step++) {
       const choices = neighbors(gap).filter(index => index !== previous);
@@ -200,11 +275,13 @@ function newPuzzle() {
       previous = gap;
       gap = next;
     }
-  } while (isSolved());
+    optimalMoves = shortestSolution();
+  } while (optimalMoves < minimumDistance[width]);
   moves = 0;
   won = false;
   status.textContent = instructions;
   render();
+  startedAt = performance.now();
 }
 
 home.querySelectorAll('button').forEach(button => {
@@ -216,7 +293,7 @@ home.querySelectorAll('button').forEach(button => {
     board.setAttribute('aria-label', `${width} by ${width} sliding puzzle`);
     level.className = button.classList[1];
     level.textContent = button.querySelector('strong').textContent + ` · ${width} × ${width}`;
-    intro.textContent = `Put tiles 1–${solution.length - 1} in order, with the gap at the bottom right.`;
+    instructionsForBoard();
     home.hidden = true;
     game.hidden = false;
     newPuzzle();
@@ -224,11 +301,27 @@ home.querySelectorAll('button').forEach(button => {
   });
 });
 
-back.addEventListener('click', () => {
+function instructionsForBoard() {
+  intro.textContent = `Put tiles 1–${solution.length - 1} in order, with the gap at the bottom right.`;
+}
+
+function showHome() {
+  clearTimeout(resultTimeout);
+  results.hidden = true;
   game.hidden = true;
   home.hidden = false;
   intro.textContent = homeIntro;
   selected.focus();
+}
+
+back.addEventListener('click', showHome);
+document.querySelector('#result-back').addEventListener('click', showHome);
+document.querySelector('#again').addEventListener('click', () => {
+  results.hidden = true;
+  game.hidden = false;
+  instructionsForBoard();
+  newPuzzle();
+  back.focus();
 });
 
 sound.addEventListener('click', () => {
