@@ -207,7 +207,9 @@ button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
       <tbody id="statistics-rows"></tbody>
     </table>
     <p class="daily-stat"><span>Fastest Daily Puzzle</span><span id="fastest-daily">—</span></p>
-    <p class="statistics-note">Daily solves are also included in the 4×4 totals.</p>
+    <p class="daily-stat"><span>Current streak</span><span id="current-streak">0 days</span></p>
+    <p class="daily-stat"><span>Longest streak</span><span id="longest-streak">0 days</span></p>
+    <p class="statistics-note">Streaks count consecutive UTC days with a Daily Puzzle solve. Daily solves also count in the 4×4 totals.</p>
   </section>
   <section id="loading" tabindex="-1" aria-label="Preparing puzzle" hidden>
     <div class="loading-board" aria-hidden="true">
@@ -802,7 +804,17 @@ function readStatistics() {
       fastest: validTime(entry?.fastest),
     }];
   }));
-  return { sizes, fastestDaily: validTime(saved?.fastestDaily) };
+  let dailyDays = saved?.dailyDays;
+  if (!Array.isArray(dailyDays)) {
+    dailyDays = [];
+    try {
+      const best = JSON.parse(localStorage.getItem(dailyBestKey));
+      if (best?.date) dailyDays.push(dayNumber(best.date));
+    } catch {
+      // Older versions only tracked the last saved Daily Puzzle result.
+    }
+  }
+  return { sizes, fastestDaily: validTime(saved?.fastestDaily), dailyDays: [...new Set(dailyDays.filter(Number.isSafeInteger))] };
 }
 
 function recordSolve(duration) {
@@ -813,6 +825,8 @@ function recordSolve(duration) {
     row.perfect++;
   }
   if (dailyDate) {
+    const day = dayNumber(dailyDate);
+    if (!solveStatistics.dailyDays.includes(day)) solveStatistics.dailyDays.push(day);
     solveStatistics.fastestDaily = Math.min(solveStatistics.fastestDaily ?? Infinity, duration);
   }
   try {
@@ -820,6 +834,17 @@ function recordSolve(duration) {
   } catch {
     // The current visit still shows its recorded solves.
   }
+}
+
+function dailyStreaks(days, currentDay) {
+  let lastDay, streak = 0, longest = 0;
+  for (const day of [...days].sort((first, second) => first - second)) {
+    if (day > currentDay) break;
+    streak = day === lastDay + 1 ? streak + 1 : 1;
+    longest = Math.max(longest, streak);
+    lastDay = day;
+  }
+  return { current: lastDay >= currentDay - 1 ? streak : 0, longest };
 }
 
 function showStatistics() {
@@ -839,6 +864,9 @@ function showStatistics() {
     return row;
   }));
   document.querySelector('#fastest-daily').textContent = time(solveStatistics.fastestDaily);
+  const { current, longest } = dailyStreaks(solveStatistics.dailyDays, dayNumber(today()));
+  document.querySelector('#current-streak').textContent = current + (current === 1 ? ' day' : ' days');
+  document.querySelector('#longest-streak').textContent = longest + (longest === 1 ? ' day' : ' days');
   home.hidden = true;
   openSettings.hidden = true;
   intro.hidden = true;
