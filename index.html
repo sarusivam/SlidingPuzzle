@@ -100,12 +100,23 @@ button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .settings-heading h2{margin:0;font-size:22px}
 .settings-option{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding:12px 0}
 .settings-option:last-child{padding-bottom:0}
-.game-heading{display:flex;justify-content:space-between;gap:10px}
+.game-heading{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+#tile-numbers[aria-pressed="true"]{background:var(--hover);border-color:var(--title);color:var(--title)}
+@media(max-width:420px){
+  .game-heading{gap:6px}
+  #game .game-heading button{font-size:13px;padding-inline:8px;white-space:nowrap}
+}
 #preview{width:min(440px,calc(100% - 32px))}
 #picture-reference{display:block;width:100%;height:auto;aspect-ratio:1;border-radius:6px;object-fit:cover}
 #board[data-picture] .tile{
   background-image:var(--art);background-size:calc(var(--width) * 100%) calc(var(--width) * 100%);
   background-position:var(--tile-x) var(--tile-y);color:transparent;
+}
+#board[data-picture][data-tile-numbers] .tile-number{
+  position:absolute;top:3px;left:3px;min-width:1.35em;padding:2px 3px;
+  border-radius:4px;background:#132018e8;color:#fff;text-align:center;
+  font-size:clamp(10px,2.8cqw,14px);line-height:1;font-variant-numeric:tabular-nums;
+  pointer-events:none;
 }
 @keyframes slide-tile{
   from{z-index:1;transform:translate(var(--slide-x),var(--slide-y))}
@@ -165,7 +176,6 @@ button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
   #game:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 20px;align-content:start}
   #game .game-heading,#game .controls,#game #status{grid-column:1;margin:0}
   #game #board{grid-column:2;grid-row:1/span 4;width:min(55vw,calc(100svh - 112px),460px)}
-  #game .game-heading{flex-wrap:wrap}
   #game .tile{font-size:clamp(14px,calc(24cqw / var(--width)),33px)}
 }
 #open-statistics{display:block;margin:18px auto 0;min-height:44px}
@@ -228,6 +238,7 @@ button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
     <div class="game-heading">
       <button id="back" type="button">← Home</button>
       <button class="settings-button" id="open-preview" type="button" aria-haspopup="dialog" hidden>Preview image</button>
+      <button class="settings-button" id="tile-numbers" type="button" aria-controls="board" aria-pressed="false" hidden>Tile numbers</button>
     </div>
     <div class="controls">
       <span id="moves">0 moves</span>
@@ -307,6 +318,7 @@ const theme = document.querySelector('#theme');
 const mode = document.querySelector('#mode');
 const preview = document.querySelector('#preview');
 const openPreview = document.querySelector('#open-preview');
+const tileNumbers = document.querySelector('#tile-numbers');
 const referenceImage = document.querySelector('#picture-reference');
 const artwork = [
   { file: 'flower-shop', alt: 'A flower shop with a striped awning and buckets of blooms' },
@@ -608,7 +620,10 @@ function render() {
     }
     cell.type = 'button';
     cell.className = 'tile';
-    cell.textContent = tile;
+    const number = document.createElement('span');
+    number.className = 'tile-number';
+    number.textContent = tile;
+    cell.append(number);
     cell.dataset.tile = tile;
     if (dailyDate || puzzleMode === 'picture') {
       const position = tile - 1;
@@ -710,6 +725,7 @@ function nextArtwork() {
 async function loadArtwork() {
   delete board.dataset.picture;
   openPreview.hidden = true;
+  tileNumbers.hidden = true;
   if (!dailyDate && puzzleMode !== 'picture') return true;
   const { file, alt } = dailyDate
     ? artwork[dayNumber(dailyDate) % artwork.length]
@@ -721,6 +737,7 @@ async function loadArtwork() {
     board.style.setProperty('--art', `url("images/${file}.webp")`);
     board.dataset.picture = '';
     openPreview.hidden = false;
+    tileNumbers.hidden = false;
     return true;
   } catch {
     return false;
@@ -728,6 +745,10 @@ async function loadArtwork() {
 }
 
 openPreview.addEventListener('click', () => preview.showModal());
+tileNumbers.addEventListener('click', () => {
+  const enabled = board.toggleAttribute('data-tile-numbers');
+  tileNumbers.setAttribute('aria-pressed', String(enabled));
+});
 
 function generatePuzzle(solution, size, depth, minimum, seed) {
   // A seeded shuffle gives every player the same daily board in every browser.
