@@ -1,0 +1,1180 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Tile Glide · GamePix ad test</title>
+<style>
+*{box-sizing:border-box}
+/* Shared colors let settings update the menu, board, and results together. */
+:root{
+  --paper:#f7f6f2;--text:#282a26;--title:#000;--border:#6b7360;--hover:#e5e7d6;--line:#d7d8d0;
+  --board:#333932;--tile:#f0eadc;--tile-text:#293329;--empty:#18261e;--slot:#718473;
+  --focus:#943b27;--status:#485443;--muted:#4f564b;
+  --easy-title:#286137;--medium-title:#805600;--hard-title:#a6292d;--extra-title:#633988;
+}
+:root[data-theme="forest"]{
+  --paper:#eaf0e3;--text:#243827;--title:#213d2a;--border:#657c62;--hover:#d6e4cf;--line:#c3d4bd;
+  --board:#314c38;--tile:#e0ebcb;--tile-text:#223b28;--empty:#223529;--slot:#89a280;
+  --focus:#744525;--status:#435847;--muted:#435847;
+}
+:root[data-theme="ocean"]{
+  --paper:#eaf4f8;--text:#203746;--title:#153b53;--border:#5e7e8c;--hover:#d7e8ef;--line:#c1d8e1;
+  --board:#284e65;--tile:#d9edf6;--tile-text:#1e3a4d;--empty:#183748;--slot:#739aad;
+  --focus:#375a92;--status:#415c6d;--muted:#415c6d;
+}
+:root[data-theme="midnight"]{
+  color-scheme:dark;
+  --paper:#20232e;--text:#eeeef4;--title:#f7f7fc;--border:#80869e;--hover:#373d51;--line:#454b60;
+  --board:#34394d;--tile:#c9cae3;--tile-text:#252a40;--empty:#1b1e2a;--slot:#848ba8;
+  --focus:#f4c58f;--status:#c5c8d8;--muted:#c5c8d8;
+  --easy-title:#a8d8ac;--medium-title:#f1cd82;--hard-title:#ffa49c;--extra-title:#d8b5fa;
+}
+body{margin:0;min-height:100svh;display:grid;place-items:center;background:var(--paper);color:var(--text);font:16px/1.5 system-ui,sans-serif;padding:clamp(18px,5vw,32px) clamp(12px,4vw,20px)}
+main{width:min(100%,460px);container-type:inline-size}
+header{margin-bottom:24px}
+h1[data-size="3"]{color:var(--easy-title)}
+h1[data-size="4"]{color:var(--medium-title)}
+h1[data-size="5"]{color:var(--hard-title)}
+h1[data-size="6"]{color:var(--extra-title)}
+h1{color:var(--title);font:650 clamp(36px,8vw,52px)/1.04 system-ui,sans-serif;letter-spacing:-.06em;margin:0 0 12px}
+p{margin:0}
+.controls{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:12px}
+#moves{font-variant-numeric:tabular-nums;font-weight:700}
+button{cursor:pointer;font:inherit;touch-action:manipulation}
+.controls button,#back,.difficulty{background-color:transparent;border:1px solid var(--border);border-radius:100px;padding:7px 16px;color:inherit;font-weight:650}
+.controls button:hover,#back:hover{background:var(--hover)}
+#board{display:grid;grid-template-columns:repeat(var(--width),minmax(0,1fr));gap:clamp(3px,1.65cqw,8px);border-radius:10px;background:var(--board);padding:clamp(7px,2.7cqw,14px);touch-action:manipulation}
+.tile,.empty{aspect-ratio:1;min-width:0;border-radius:5px}
+.tile{padding:0;border:0;background:var(--tile);color:var(--tile-text);font:600 clamp(14px,calc(42cqw / var(--width)),36px)/1 system-ui,sans-serif;box-shadow:inset 0 -2px #0002}
+.tile[data-movable="true"]:hover{filter:brightness(1.12)}
+.empty{background:var(--empty);box-shadow:inset 0 2px 5px #0004;outline:1px dashed var(--slot);outline-offset:-4px}
+button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+#status{min-height:24px;margin-top:15px;color:var(--status);font-size:14px}
+.tile{position:relative}
+.difficulties{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-top:22px}
+.difficulty{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  min-height:52px;padding:10px 15px;text-align:left;
+  background-image:linear-gradient(100deg,var(--fill-start),var(--fill-end));
+  background-position:left center;background-repeat:no-repeat;background-size:0% 100%;
+  transition:background-size 240ms ease-out,border-color 180ms ease-out;
+}
+.difficulty:is(:focus-visible,:active){background-size:100% 100%;border-color:var(--accent)}
+@media (hover:hover){
+  .difficulty:hover{background-size:100% 100%;border-color:var(--accent)}
+}
+.difficulty strong{font-weight:inherit}
+.difficulty span{font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.easy{--accent:var(--easy-title);--fill-start:#ecf4e8;--fill-end:#b6d7ab;--night-start:#29392e;--night-end:#3e5d43}
+.medium{--accent:var(--medium-title);--fill-start:#fcf3d9;--fill-end:#efd184;--night-start:#413626;--night-end:#645033}
+.hard{--accent:var(--hard-title);--fill-start:#fae9e3;--fill-end:#ecb0a0;--night-start:#432d32;--night-end:#6a3f43}
+.extra{--accent:var(--extra-title);--fill-start:#f2eaf8;--fill-end:#d8bde9;--night-start:#392e48;--night-end:#573c6b}
+:root[data-theme="midnight"] .difficulty{--fill-start:var(--night-start);--fill-end:var(--night-end)}
+@media(max-width:390px){
+  .difficulties{gap:10px}
+  header{margin-bottom:18px}
+}
+@media(prefers-reduced-motion:reduce){
+  .difficulty{transition:none}
+}
+.game-heading{margin-bottom:16px}
+.controls button,#back{font-size:14px;padding:6px 13px;min-height:44px}
+#moves{white-space:nowrap}
+#results h2{font-size:26px;letter-spacing:-.035em;margin:0 0 16px}
+.results-list{margin:0 0 20px;border-top:1px solid var(--line)}
+.results-list div{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.results-list dd{margin:0;font-weight:650;font-variant-numeric:tabular-nums}
+.results-note{margin-bottom:22px;color:var(--muted);font-size:14px}
+.result-actions{display:flex;gap:8px;flex-wrap:wrap}
+.result-actions button{min-height:44px;border:1px solid var(--border);border-radius:6px;padding:8px 12px;color:inherit;background:transparent}
+.result-actions button:hover{background:var(--hover)}
+.result-actions button:first-child{background:var(--board);color:#fff}
+.ad-test-info{margin-top:18px;padding-top:12px;border-top:1px solid var(--line);color:var(--muted);font-size:14px}
+.ad-test-info a{color:inherit}
+.ad-test-info p{margin-bottom:6px}
+.title-row{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+.title-row h1{margin:0}
+#open-settings{flex:none;white-space:nowrap}
+#open-settings,.settings-button{background:none;border:1px solid var(--border);border-radius:6px;padding:6px 11px;min-height:44px;color:inherit;font-size:14px;font-weight:650}
+#open-settings:hover,.settings-button:hover{background:var(--hover)}
+#settings,#preview{width:min(360px,calc(100% - 40px));padding:20px;border:1px solid var(--border);border-radius:10px;background:var(--paper);color:var(--text)}
+#settings::backdrop,#preview::backdrop{background:#15182088}
+.settings-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+.settings-heading h2{margin:0;font-size:22px}
+.settings-option{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding:12px 0}
+.settings-option:last-child{padding-bottom:0}
+.game-heading{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+#tile-numbers[aria-pressed="true"]{background:var(--hover);border-color:var(--title);color:var(--title)}
+@media(max-width:420px){
+  .game-heading{gap:6px}
+  #game .game-heading button{font-size:13px;padding-inline:8px;white-space:nowrap}
+}
+#preview{width:min(440px,calc(100% - 32px))}
+#picture-reference{display:block;width:100%;height:auto;aspect-ratio:1;border-radius:6px;object-fit:cover}
+#board[data-picture] .tile{
+  background-image:var(--art);background-size:calc(var(--width) * 100%) calc(var(--width) * 100%);
+  background-position:var(--tile-x) var(--tile-y);color:transparent;
+}
+#board[data-picture][data-tile-numbers] .tile-number{
+  position:absolute;top:3px;left:3px;min-width:1.35em;padding:2px 3px;
+  border-radius:4px;background:#132018e8;color:#fff;text-align:center;
+  font-size:clamp(10px,2.8cqw,14px);line-height:1;font-variant-numeric:tabular-nums;
+  pointer-events:none;
+}
+@keyframes slide-tile{
+  from{z-index:1;transform:translate(var(--slide-x),var(--slide-y))}
+  to{z-index:1;transform:translate(0,0)}
+}
+.tile.sliding{animation:slide-tile 100ms cubic-bezier(.2,.75,.35,1)}
+#loading{text-align:center;padding:24px 0 8px}
+#gamepix-pause{position:fixed;inset:0;z-index:5;place-items:center;background:#181b24d9;color:#fff;text-align:center;font-weight:650}
+#gamepix-pause:not([hidden]){display:grid}
+:root[data-gamepix-paused] .tile.sliding,:root[data-gamepix-paused] .loading-tile{animation-play-state:paused}
+body{-webkit-user-select:none;user-select:none}
+.loading-board{
+  --tile-size:42px;--step:49px;
+  position:relative;width:107px;height:107px;margin:0 auto 16px;
+  border-radius:10px;background:var(--board);
+}
+.loading-slot,.loading-tile{
+  position:absolute;top:8px;left:8px;width:var(--tile-size);height:var(--tile-size);border-radius:5px;
+}
+.loading-slot{background:var(--empty)}
+.loading-slot:nth-child(2){transform:translateX(var(--step))}
+.loading-slot:nth-child(3){transform:translate(var(--step),var(--step))}
+.loading-slot:nth-child(4){transform:translateY(var(--step))}
+.loading-tile{
+  display:grid;place-items:center;background:var(--tile);color:var(--tile-text);
+  font-weight:700;box-shadow:inset 0 -2px #0002;
+  animation:loading-cycle 3.6s ease-in-out infinite;
+}
+.loading-tile:nth-of-type(2){animation-delay:-2.4s}
+.loading-tile:nth-of-type(3){animation-delay:-1.2s}
+@keyframes loading-cycle{
+  0%{transform:translate(0,0)}
+  4.5%,25%{transform:translateX(var(--step))}
+  29.5%,50%{transform:translate(var(--step),var(--step))}
+  54.5%,75%{transform:translateY(var(--step))}
+  79.5%,100%{transform:translate(0,0)}
+}
+@media(prefers-reduced-motion:reduce){
+  .loading-tile{animation:none}
+  .loading-tile:nth-of-type(2){transform:translateY(var(--step))}
+  .loading-tile:nth-of-type(3){transform:translate(var(--step),var(--step))}
+}
+#daily{
+  width:100%;min-height:54px;display:flex;justify-content:space-between;align-items:center;gap:10px;
+  border:1px solid var(--border);border-radius:100px;padding:10px 15px;background:var(--board);
+  color:#fff;font-weight:650;text-align:left;
+}
+#daily:hover{filter:brightness(1.16)}
+#daily small{font-size:13px;font-weight:500;text-align:right}
+.daily-note{margin:0 0 16px;color:var(--muted);font-size:14px}
+@media (min-width:560px) and (max-height:560px){
+  body{padding-block:12px}
+  main:has(#home:not([hidden])) header{margin-bottom:12px}
+  main:has(#home:not([hidden])) h1{font-size:36px}
+  #home #daily,#home .difficulty{min-height:44px;padding-block:7px}
+  #home .difficulties{gap:7px;margin-top:12px}
+  #home #open-statistics{margin-top:10px}
+  main:has(#game:not([hidden])){width:min(100%,680px)}
+  main:has(#game:not([hidden])) header{margin-bottom:12px}
+  main:has(#game:not([hidden])) h1{font-size:36px}
+  #game:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 20px;align-content:start}
+  #game .game-heading,#game .controls,#game #status{grid-column:1;margin:0}
+  #game #board{grid-column:2;grid-row:1/span 4;width:min(55vw,calc(100svh - 112px),460px)}
+  #game .tile{font-size:clamp(14px,calc(24cqw / var(--width)),33px)}
+}
+#open-statistics{display:block;margin:18px auto 0;min-height:44px}
+.statistics-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.statistics-heading h2{margin:0;font-size:23px;letter-spacing:-.035em}
+.statistics-table{width:100%;table-layout:fixed;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.statistics-table th,.statistics-table td{border-bottom:1px solid var(--line);padding:10px 2px;text-align:right}
+.statistics-table th:first-child{text-align:left}
+.statistics-table thead{font-size:12px;color:var(--muted);line-height:1.2}
+.statistics-table td,.statistics-table tbody th{font-size:clamp(12px,3.4vw,15px)}
+.daily-stat{display:flex;justify-content:space-between;gap:12px;margin:16px 0 4px;font-weight:650}
+.statistics-note{color:var(--muted);font-size:13px}
+</style>
+<main>
+  <header>
+    <div class="title-row">
+      <h1>Tile Glide</h1>
+      <button id="open-settings" type="button" aria-haspopup="dialog" hidden><span aria-hidden="true">⚙︎</span> Settings</button>
+    </div>
+    <p id="intro" hidden>Slide the tiles into order. Choose a difficulty to start.</p>
+  </header>
+  <section id="home" aria-label="Choose a difficulty" hidden>
+    <button id="daily" type="button"><span>Daily Puzzle</span><small id="daily-home-best">4 × 4 picture</small></button>
+    <div class="difficulties">
+      <button class="difficulty easy" data-size="3" type="button"><strong>Easy</strong><span>3 × 3</span></button>
+      <button class="difficulty medium" data-size="4" type="button"><strong>Medium</strong><span>4 × 4</span></button>
+      <button class="difficulty hard" data-size="5" type="button"><strong>Hard</strong><span>5 × 5</span></button>
+      <button class="difficulty extra" data-size="6" type="button"><strong>Extra Hard</strong><span>6 × 6</span></button>
+    </div>
+    <button class="settings-button" id="open-statistics" type="button">Statistics</button>
+  </section>
+  <section id="statistics" aria-labelledby="statistics-title" hidden>
+    <div class="statistics-heading">
+      <h2 id="statistics-title" tabindex="-1">Statistics</h2>
+      <button class="settings-button" id="statistics-back" type="button">← Home</button>
+    </div>
+    <table class="statistics-table" aria-label="Solve statistics by board size">
+      <thead>
+        <tr>
+          <th scope="col">Board</th><th scope="col">Solves</th><th scope="col">Accurate solves</th>
+          <th scope="col">Fastest</th>
+        </tr>
+      </thead>
+      <tbody id="statistics-rows"></tbody>
+    </table>
+    <p class="daily-stat"><span>Fastest Daily Puzzle</span><span id="fastest-daily">—</span></p>
+    <p class="daily-stat"><span>Current streak</span><span id="current-streak">0 days</span></p>
+    <p class="daily-stat"><span>Longest streak</span><span id="longest-streak">0 days</span></p>
+    <p class="statistics-note">Streaks count consecutive UTC days with a Daily Puzzle solve.</p>
+  </section>
+  <section id="loading" tabindex="-1" aria-label="Loading Tile Glide">
+    <div class="loading-board" aria-hidden="true">
+      <div class="loading-slot"></div><div class="loading-slot"></div>
+      <div class="loading-slot"></div><div class="loading-slot"></div>
+      <span class="loading-tile">1</span><span class="loading-tile">2</span><span class="loading-tile">3</span>
+    </div>
+    <p id="loading-message" role="status">Loading Tile Glide…</p>
+  </section>
+  <section id="game" aria-label="Play Tile Glide" hidden>
+    <div class="game-heading">
+      <button id="back" type="button">← Home</button>
+      <button class="settings-button" id="open-preview" type="button" aria-haspopup="dialog" hidden>Preview image</button>
+      <button class="settings-button" id="tile-numbers" type="button" aria-controls="board" aria-pressed="false" hidden>Tile numbers</button>
+    </div>
+    <div class="controls">
+      <span id="moves">0 moves</span>
+      <button id="shuffle" type="button">New puzzle</button>
+    </div>
+    <div id="board" role="group"></div>
+    <p id="status" role="status">Tap a tile next to the gap or use the arrow keys.</p>
+  </section>
+  <section id="results" aria-labelledby="result-title" hidden>
+    <h2 id="result-title" tabindex="-1">Puzzle solved</h2>
+    <dl class="results-list">
+      <div><dt>Accuracy</dt><dd id="accuracy"></dd></div>
+      <div><dt>Fewest possible moves</dt><dd id="optimal"></dd></div>
+      <div><dt>Your moves</dt><dd id="used"></dd></div>
+      <div><dt>Time</dt><dd id="elapsed"></dd></div>
+    </dl>
+    <p class="daily-note" id="daily-result" hidden></p>
+    <p class="results-note">Accuracy is the fewest possible moves divided by your moves.</p>
+    <div class="result-actions">
+      <button id="again" type="button">Play again</button>
+      <button id="result-back" type="button">Home</button>
+    </div>
+  </section>
+  <aside class="ad-test-info" aria-label="GamePix ad test">
+    <p>GamePix ad test. This is a sample result and uses separate browser saves.</p>
+    <p id="ad-test-status" role="status">Choose Play again or Home to request a test ad.</p>
+    <a href="gamepix-ad-test.html">Reset test</a>
+  </aside>
+  <dialog id="settings" aria-labelledby="settings-title">
+    <div class="settings-heading">
+      <h2 id="settings-title">Settings</h2>
+      <form method="dialog"><button class="settings-button" type="submit">Done</button></form>
+    </div>
+    <div class="settings-option">
+      <label for="mode">Puzzle mode</label>
+      <select class="settings-button" id="mode">
+        <option value="picture">Picture</option>
+        <option value="numbers">Numbers</option>
+      </select>
+    </div>
+    <div class="settings-option">
+      <span id="sound-label">Sound</span>
+      <button class="settings-button" id="sound" type="button" aria-labelledby="sound-label" aria-pressed="true">On</button>
+    </div>
+    <div class="settings-option">
+      <span id="theme-label">Color theme</span>
+      <button class="settings-button" id="theme" type="button" aria-labelledby="theme-label theme" aria-live="polite">Default</button>
+    </div>
+  </dialog>
+  <dialog id="preview" aria-labelledby="preview-title">
+    <div class="settings-heading">
+      <h2 id="preview-title">Puzzle image</h2>
+      <form method="dialog"><button class="settings-button" type="submit">Done</button></form>
+    </div>
+    <img id="picture-reference" width="960" height="960" alt="">
+  </dialog>
+</main>
+<div id="gamepix-pause" role="status" hidden>Paused</div>
+<script>window.GamePixConfig = { lifecycle: 'manual' };</script>
+<script src="https://integration.gamepix.com/sdk/v3/gamepix.sdk.js"></script>
+<script>
+const gamePix = window.GamePix;
+const adTestStatus = document.querySelector('#ad-test-status');
+const solvesPerAd = 3;
+let gamePixReady = false;
+let completedRegularPuzzles = 0;
+let resultActionPending = false;
+const pauseScreen = document.querySelector('#gamepix-pause');
+const playArea = document.querySelector('main');
+let platformPaused = false;
+let pausedAt = null;
+const board = document.querySelector('#board');
+const counter = document.querySelector('#moves');
+const status = document.querySelector('#status');
+const home = document.querySelector('#home');
+const game = document.querySelector('#game');
+const loading = document.querySelector('#loading');
+const results = document.querySelector('#results');
+const resultHome = document.querySelector('#result-back');
+const playAgain = document.querySelector('#again');
+const resultTitle = document.querySelector('#result-title');
+const dailyButton = document.querySelector('#daily');
+const statistics = document.querySelector('#statistics');
+const openStatistics = document.querySelector('#open-statistics');
+const statisticsTitle = document.querySelector('#statistics-title');
+const statisticsRows = document.querySelector('#statistics-rows');
+const dailyHomeBest = document.querySelector('#daily-home-best');
+const dailyResult = document.querySelector('#daily-result');
+const shuffle = document.querySelector('#shuffle');
+const title = document.querySelector('h1');
+const intro = document.querySelector('#intro');
+const back = document.querySelector('#back');
+const settings = document.querySelector('#settings');
+const openSettings = document.querySelector('#open-settings');
+const sound = document.querySelector('#sound');
+const theme = document.querySelector('#theme');
+const mode = document.querySelector('#mode');
+const preview = document.querySelector('#preview');
+const openPreview = document.querySelector('#open-preview');
+const tileNumbers = document.querySelector('#tile-numbers');
+const referenceImage = document.querySelector('#picture-reference');
+const artwork = [
+  { file: 'flower-shop', alt: 'A flower shop with a striped awning and buckets of blooms' },
+  { file: 'lighthouse', alt: 'A lighthouse, coastal wildflowers, and boats beyond the headland' },
+  { file: 'fruit-table', alt: 'Sliced fruit and blue pottery on a patterned table' },
+  { file: 'alpine-village', alt: 'Colorful village houses and terraced gardens below alpine peaks' },
+  { file: 'koi-pond', alt: 'Orange and white koi swimming among lilies and stepping stones' },
+  { file: 'night-market', alt: 'Lanterns and colorful stalls reflected on a market street after rain' },
+  { file: 'desert-canyon', alt: 'A turquoise river winding between red cliffs and flowering cacti' },
+  { file: 'bookshop', alt: 'A bookshop with tall shelves, an emerald ladder, and patterned rugs' },
+];
+const themes = ['Default', 'Forest', 'Ocean', 'Midnight'];
+const preferenceKey = 'tile-glide-ad-test-settings';
+const rotationKey = 'tile-glide-ad-test-artwork-rotation';
+const dailyBestKey = 'tile-glide-ad-test-daily-best-4x4';
+const statisticsKey = 'tile-glide-ad-test-statistics';
+const dailySize = 4;
+const boardSizes = [3, 4, 5, 6];
+const instructions = status.textContent;
+const homeIntro = intro.textContent;
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+// Limit the shuffle depth so the exact search stays responsive on large boards.
+const shuffleSteps = { 3: 16, 4: 22, 5: 28, 6: 32 };
+const minimumDistance = { 3: 8, 4: 13, 5: 18, 6: 23 };
+let width, solution, tiles, moves, won, selected;
+let dailyDate = null;
+let dailyBest;
+// Keep saves from the previous title when the game is updated on the same browser.
+for (const key of [preferenceKey, rotationKey, dailyBestKey, statisticsKey]) {
+  try {
+    if (localStorage.getItem(key) !== null) continue;
+    const previous = localStorage.getItem(key.replace('tile-glide-', 'tile-shift-'));
+    if (previous !== null) localStorage.setItem(key, previous);
+  } catch {
+    // Storage can be unavailable in embedded or private sessions.
+  }
+}
+const solveStatistics = readStatistics();
+let optimalMoves, startedAt, resultTimeout;
+let tileElements, touchTap;
+let ignoreClicksUntil = 0;
+let soundEnabled = true;
+let puzzleMode = 'picture';
+let remainingArtwork = [];
+let lastArtwork = -1;
+let themeIndex = 0;
+
+// Trimmed and sped-up CC0 recording by sophiehall3535: https://freesound.org/s/245924/
+const woodRecording = `
+UklGRuISAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0Yb4SAAAAANn/9v8AAK3/9v5W/hv+tf0x/H/60foU+pv5HfsT
+/rUAogErAOgAvQKpA3AB0gDk/+D+WAAiAWH/XQD9/kn98/80AWj/dP+H/nD7JPvJ+l76nPyn/ML7u/qF+FD1c/WW9kD3Kfhj+Q73
+lPot/IH9XwCJ/1j/bgEAANYB0gBlAAIC5QM/AkEC0P9k/s4A/v/h/47/Xf5D/s4DMAjhB2sGegVbBG0DfgFP/rD7KfrN+Xr6if3y
++qb42vtP/tv/yAPvApYA4f6v/Vr7nPvf+Qr2nvaZ+Hz59/dA+xP8yPhO/jwCwwBhAZUAfv1t/8ABiAKZA4YEnAG0AvwCLwCt/c/8
++Pvl/OL8Dvqi+qn6W/ml+1f/GgDCAdsAwwN9BmYIvAabA08BTgBBAFgB5wMz/2j5Vvci98f4/vpo+jj5mvmY+R/4YvgC+e/1uPQF
+9ur36frfAGYB3wLxBLcC9wLGBTEGSwK/ApsCtf9p/w8CBgI6BBsGPgeZDAEOPA12DUINpgj1AkUBIgCE/VL7U/rR++D+TAF5BqUL
+sgtMB1gF7gRGA9f9dvks+Wz76P/ZBFoGzwezBrUDXwUgAtz5I/na+HP6lf3h//IDzAMmAjIAqwJSAUz7Evgt/FwAEQEzAIz/vgGH
+BQUEhQPuBm8GHwaSB8QIFwm6BeIAFf2d/lADvAOTAlwC6P/8A9wGkgPfArX9RP2EAu4FNQh1B+MGPQbXBCQCxAHx/Qf/YQB0AbwF
+hwppB5QG6wT0/fL6Dv3Q+vn6p/wa/8j/z/1d/Jr2w/jT97T3e/yj/z3/1QC7A7IAowET/Ij5zv2rAU4FcgelB54HXQJ//Nn4Pvmb
+95LzNPKj9gT4tf04AosCnQCW/rn6EPrn/Jz+iv/u/+gB/wZ1CuYKBQkWBRUCOv/F/WD/n/9ZAKkAQgHwA/YDiwJv/Y7+UP4t/ikB
+d//lABMAmf7p/rf9GfzA+CT4NvmE+7YAbwNVA2YC3QEOAp0DpgAjANv+7P3G/oX/lwC7AoAGIgQpARoBx/8AAHb/3QAXA8kChAO7
+BWIEKASZAysDKwJaAbMAowFXAvEGaAcRBP0ABf86/pH+mv/u/s36gPoj+Db5rPvv/er8//zO+6/5b/lH+Lby1fEc87P11Pm9/oUD
+fwMvAx4EcAZ4BrcHogjICmYMPA5oD6kNWwzsCJYEhgIWAJn9kPuQ+jX79vrs+zD+M/14+2f6fPk7+F/4N/ha+mH9QP2z/vsAAQEt
+Adn/yP3p/RD8xPn4+4gA9wKCAxMDpgM/A2UE+gIXAosC6//N/JT8Uf9B/ub8gPxF+wf8EP0g/R7+Xf8C/7b8KvxJ+zD8Uf2o/oj8
+ofwl/In9T/19/Vj8kP26/d3/QQC+AvcBYgAE/UL7Lfz8/VT+6f7SAAUCjwJTA+EAYwC4ArECGQI5AoMBLQBg/1r/lf1W/Qf+1vy1
+/Vf+Hvyt/KX85vvq+z782/zD/OX8v/57/qEAJAIEBF0G+gjGC4MLrQhmCbEHDgamByYHqwYwBpYFVQSWA/MBmwDcAZIAiv4w/XH9
+Ev+a/vb+egCO/yf/2v9oANcBZgBV/b397/3P/Un/yAA3AccA8P5//0cBAAM1AtABXAObA5ICSgVkBTQEgQIfAev+5v5O/c38//y5
+/An70fuA/KX7ivzV/gP+Gv/rADcB8gFrAugAewFJA68BAwG5AykFlwVYA3QC2AL3AkADTAGb/+IAEAA6/wf/LP5d/oD/ov5Q/5MA
+LQBp/hX+/v6OAPABjAFSAD8A7ABCAfcBBALWADb/I/5h/q7+6/88/4T+G/4h/s39t/5DABIARP/N/9v/zQCcAL0AkgHtADEA9v9Z
+AecBrgGeAEkAj//3/nj/+v/k/7P/A//d/qH/GADWADMCXQKkAjoEUARzBOgE8QTBBFIEKgSqBBIFlAQvAwUDSwIJAUQAPgDX/0X/
+Yf+t/4v/QADi/87/1v4d/mX9Tv3w/Xv+9f6u/0EALgGlAYsBmgFqATYBSQFFAngCZQKyAsoCmgJIAr4BPwGxADIABQAFANH/1P/d
+/5z/ff+F/53/n/+r/7T/BAD9/5z/6P/Z/+v/MADo/+H/z//s/6cADwECAfwADQENARoB4AAYAQ4BQAHjAWcCrQKfAr4C7gIWAuAB
+aQEyAUQBIwFOAXIBcAHrAE0ABwCT/1j/Yv+J/9v/9v8QADoA8//X/wsALwB7ANEAFwFiAYUBVAFiAV8BWAFVAW0BgQGiAQICgQLX
+AgQDYgJQAsAB4gCu/xj/Ev8kAA4C4wR0BzkJhwlBCOwFGwO9AI//zf6a/9oAVwJyAyUEPwT4A4oDGQMNAk4BwAANAc0B/AL1A4sE
+WwTZAycD5gGQAAcA9P8wALEAJQFIAVQBUQHcADEAxf8c/2j+CP6+/eP9NP51/iL+Of5T/iv+Bv7j/bj9rP3Q/fb9J/5v/lz+OP4g
+/iD+GP4s/mf+cv6u/qL+uv7B/vz+C//1/iH/Nv/q/vD+Hv9N/zb/NP8k//b+6P7s/gb/Jv/9/qr+XP42/iD+YP55/qn+df6x/qn+
+tv60/tD+0/6S/nb+lf7f/t/+A/8y/03/QP9M/1T/Zf9o/47/zf8QAAkAJgApAB0A7f/w/xcARQBvAJwA0gDwABsBPgEGAQ4BBgHn
+ANoAvAC6AKgAzgDAAMkArwCjAIIAjgB6AGsAUAAyACYAPABNADYAPgA1ADsAEQAEANv/0P+3/8H/vf/f/7f/3P/z/woAEgAGAOj/
+5f/Y/9P/nf9x/2T/V/9Y/03/Sf8r/9j+qP4//hH+af6Q/lz+kv7o/Tv9tvtg/Eb+AveM+hkBAv/1AWIAJgRwBWv/F/9bAtD+ovyw
+AAb9Tvtl+sX5c/yy98T4ivw0+TD10/cD+ur5+v1E/x0Asvxv+/j+4P9VAZQDKwqQCF0U2wGM/IvsTN4q3G/mUf7CIfc0FzUoL9wl
+lA5g/CTuE+xt76jyqvKQ7x3zafrs+yP+lAF9BggGS/4p+rD1VPNM77vrYeig67vvNvTh+TH9vwL5CE4LewoqC34HPwEF/Yf74PoE
+/zQDMAheC+4MDgshCIwG8AJDBhANVQ9yChQHmAaPAeb68fgf+M31XvIg9ZD4ofak9Xb6QwCBA94EtAz9DhYJegbfBP4BLgT8AHP+
+fATLA0z/tQT7BvYHZggrB2kGEQVXCg8TJBPEEI4PYQ8ZD+0LhAhjBTD/vwCvBY4FmQN6B5MJwAZsBMQDlQGH/xYA3wO7BHEGogg2
+CUgG+AGc/5z+Nf3H/W4AIgNlBFEFSgUbBKICoAJbA3YAd/wv+0X7dPsc/eL+TP/e/00CnATeBCEF/gROA6YBOgKpA6AEtgW+BR0G
+IQZDBUcGnAezBsQCIgB5/mn/RQItBR8HLgeeBS0E0gGZ/NH3BfYx9jv3qfkU/NT8U/3D/XL81vld94D3avii+EL5ufpz/MH8e/se
++pj4uvfw96/3Avjt+O35tPtW/Qz/g/9fAG8A6v/C/l/9wvyy+8P7lfsm+rb5m/ku+Tr4xPjW+VX6P/pZ+q77Lf22/hr/qf0E+1P5
+y/j79uD1hvVZ9cH1EPi3+0z9mP2r/eX8w/ru+AL4H/mp+hz8af7t/3QAUQLtAfb+6Pz8+pr5XvrL+wv9Tv4p/Tj9tfwz/Ej7KPo+
++Zn5N/pb+sr5gvmh+sn8If60/kX+aP12/DX88/zp/iABqwKgA8QDXAONA7kDGgNxAvQAJgAz/+r/HwEZAXsBEQMGBe4E4gOUAUn/
+1v4E/27/yP/9AMgBYQFGANH+T/5e/nH+Dv/0/xYBIAMYBX8FrASGBDoEjgPZAskBdwGdAjQEnQXnBuUHpQcXBzgGogQLA7ABNAGx
+AVQCBQOyArkBSAAE/3X+KP5q/pz/kADM/x3/qP+tAEQCtQJCAXwACAE1APf/oAAM/7f9ov1G/qoASQJpA1oDswLbAr4DSwQYBcgE
+jgNkA8gEkQUKBf4CtQGNAMv+6v67/q/9s/1k/+sBMwJWAIj/hf79/E386/tP+9D7Kvzu/Lb8Ofz4/MX9av7f/aT9rv41/kn+Bf9i
+/w7/5P70/kf/Mf8vAHsAFwAE/9T9ff2S/cT93v/eAMIAvgD1AEIBFwHOAOEALgG9AC0AnwBDAZUBzwEAAtwBkgG2AZABxACVAAEA
+5/8GAD8AfQCJANv/U/8Z/hn9k/z6/MH9pf2x/S7+9v3D/Lj7jvtg/IX9eP5w/4D/K/8O/x3/iP88AKkATwGJAYQB5QGjAk4DowPJ
+AzsDiQI2Ai4CrQHOAGAAeQAhAPwAOAJBA4gDoQPgA4YDZQJQAVYA2f8nAAMBJwKBAl0CNAJDAhwCVAIuAlQBlABRAFwAyABAAYEB
+pwGFAd0BkQL/AjYDFQOeAvABPQELAT8BgwEUAoAC1gLJAooCMwJnAroCOAJHAT4As/9Y/0f/RP9C/23/ef+W/17/yf6s/g3/iP90
+//n+Y/6o/Yz9VP0r/Wr9z/3Y/R3+dP6g/rL+gP5T/ov+Df8B/x//u/86AHUAbAACAF7/7P7r/q3+Tv46/pL+9v58/9z/HwC6/7z+
+VP5+/g7/vf9iAE0AtP+s/hr+G/4U/jf+Of4U/gf+Dv7b/av9gf1Z/eP83vxa/cr9BP5Y/r7+H//e/iD+dv1J/Wb98P29/u7+9v4D
+/zX/Pv+q/h7+2v28/Zz9qf3E/Sj+Tv6Z/nz+5f09/ev8dv1K/qP+hf71/sb+PP4d/jv+hP5s/qz+z/7K/pH+dP6S/n7+Vf5T/pr+
+7P45/xL/ov5u/r7++v6y/or+uv4f/0b/WP9u/zD/sv6i/hj/ff+N/87/FQB8AJQAhwBcACkAuv9B/9n+1/7i/q7/twAJATgBjQGg
+AXYBGQELAfUA5gDoAKAAhgAhAOD/sP+D/yX/L/+7/w8ABQDD/4X/ZP+Y/8T/7f/3/5f/VP/p/u7+Pv+S/6j/l/+4/5v/iP+n/5v/
+hP+k/8T/BQArAAMA1v/L/7f/uP+Y/5P/mf94/2T/W/+H/8T/rP+r/8L/AAA0AAUAlf9h/zb/Of+X/93/DAAGAAIA5v+8/6v/vv/m
+/yIAHwAqAHEAxgAFAf8A+ADvAM8AugCmAKAAawB0AE8ADwADADAAsgAMAQgB/wDuANIAoQA+AO3/6/8pAHIA1wACAfMAEAEiAfcA
+zAB6AEkAPQBIAC0AXQDDABoBBQGOAAwAzv/o/xEAOgArABcAYADHACMBVQFGASUB6QC2AIMAWAAoAAAA3P/V/9v/MwC8ABEBKgEo
+ASwBEAHjAKgAmACBAGIAOgA1AEoAawCFAJcAwgDiAMkAsgCxAIcAZQBxAKsAwADxAAIBEgHnAL8A0gD3ACMBLQEWAeYA6QD9ABoB
+EAH7ANgAuQC1ANIADAEhASwBMAFAATwBKwE0ARcB/ADeALIApwCLAHcAdwB0AIkAwgD2AAMB2wDIAMgAxQCiAGQAMwAHAAsACgAg
+AG8AxwDvAMkAhABZAFsAdAB9AHcAfQBQAEgAKQAWACIAPABNAEAANABCAFMAVQArAAwAEQAbABUAIwBMAH8AjgCaAKcAvADHALkA
+rQDEAPoA/QDsANIAxADLAN8A/QD4AMUAmwBwAGIAcAB6AIIAiwCYAJkArACwALsA4gDhAL0AqwCpAJAAdACNAHoAXgBuAIcAjQCI
+AIYAhwBhADgAKwA8ADwASABTAHMAcwB4AJEAlQB9AGIAYgBlAFYASgBBADkAGgD1/+j/5//3/wcADwACABYALAAdAAMA8//l//n/
+CwASAAgA8//R/7r/yf/p//X/+f/v/+P/5P/k/93/2v/T/8v/xf/b/+X/6v/0/+3/5f/p/+r/+f8CAPD/2v/O/8T/w//K/9P/z//M
+/9f/6v/6////AgD7/+D/0v/T/9z/5v/x////BwD+//f/+f/0/9v/xf/H/9L/3f/Z/9f/3P/Z/87/xv+//6v/pf+r/6r/r/+0/7n/
+vP+8/7D/t//C/8f/xf+//7r/uP+7/7z/tv+n/6P/p/+k/5f/mP+o/7n/wP+5/7j/u/+4/7r/vP+4/7j/t/+y/6T/p/+u/7T/tf+4
+/7//yf/M/8z/xf/A/8b/0P/Z/9j/0v/R/9r/2//a/97/4P/g/9//5P/o//D/9P/3//D/4f/Y/9r/1v/R/9L/1//h/+v/8//w/+r/
+6f/p/+L/2//W/9f/2f/S/8v/yv/O/9T/3P/i/9//3v/g/93/2v/X/9T/0v/R/9L/1P/Y/9z/4P/i/+P/5v/m/+P/4P/i/+P/5f/o
+/+j/6//q/+f/5v/n/+v/7v/v/+z/6f/o/+r/7v/x//T/9f/0//L/8//y//H/8P/w//D/8v/0//f/+v/6//r/+v/5//r/+v/6//n/
++f/4//j/+P/6//3//v8AAAAAAAABAAEAAQABAAAAAAAAAAAAAAAAAAAA
+`.replace(/\s/g, '');
+let audioContext, woodBuffer, woodVolume, fallbackAudio, audioWarmup;
+let soundRequest = 0;
+
+function prepareSound() {
+  if (!soundEnabled) return;
+  try {
+    const AudioEngine = window.AudioContext || window.webkitAudioContext;
+    if (!audioContext && AudioEngine) {
+      const context = new AudioEngine({ latencyHint: 'interactive' });
+      const wav = Uint8Array.from(atob(woodRecording), char => char.charCodeAt(0));
+      const view = new DataView(wav.buffer);
+      // The embedded clip is mono, 16-bit PCM with a 44-byte WAV header.
+      const buffer = context.createBuffer(1, view.getUint32(40, true) / 2, view.getUint32(24, true));
+      const samples = buffer.getChannelData(0);
+      for (let index = 0; index < samples.length; index++) {
+        samples[index] = view.getInt16(44 + index * 2, true) / 32768;
+      }
+      const volume = context.createGain();
+      volume.connect(context.destination);
+      audioWarmup = context.createBuffer(1, Math.ceil(context.sampleRate * 0.12), context.sampleRate);
+      audioContext = context;
+      woodBuffer = buffer;
+      woodVolume = volume;
+    }
+    if (audioContext) {
+      if (audioContext.state !== 'running') return audioContext.resume().catch(() => {});
+      return;
+    }
+  } catch {
+    // Fall back to a preloaded media element if Web Audio is unavailable.
+  }
+  try {
+    if (!fallbackAudio) {
+      fallbackAudio = new Audio('data:audio/wav;base64,' + woodRecording);
+      fallbackAudio.preload = 'auto';
+    }
+  } catch {
+    // Sound is optional.
+  }
+}
+
+function playBuffer(buffer) {
+  try {
+    const source = audioContext.createBufferSource();
+    source.buffer = buffer;
+    source.connect(woodVolume);
+    source.start();
+  } catch {
+    // A failed sound must leave the puzzle playable.
+  }
+}
+
+function warmSound() {
+  if (!soundEnabled || pausedAt !== null) return;
+  const resumed = prepareSound();
+  if (audioContext?.state === 'running') {
+    playBuffer(audioWarmup);
+  } else {
+    resumed?.then(() => {
+      if (soundEnabled && pausedAt === null && audioContext.state === 'running') playBuffer(audioWarmup);
+    });
+  }
+}
+
+function playSlide() {
+  if (!soundEnabled || pausedAt !== null) return;
+  const request = ++soundRequest;
+  if (audioContext?.state === 'running') {
+    playBuffer(woodBuffer);
+    return;
+  }
+
+  const requestedAt = performance.now();
+  const resumed = prepareSound();
+  if (audioContext) {
+    const playIfCurrent = () => {
+      if (soundEnabled && pausedAt === null && request === soundRequest && audioContext.state === 'running' &&
+          performance.now() - requestedAt <= 45) playBuffer(woodBuffer);
+    };
+    if (resumed) resumed.then(playIfCurrent);
+    else playIfCurrent();
+    return;
+  }
+
+  try {
+    if (!fallbackAudio) return;
+    fallbackAudio.currentTime = 0;
+    fallbackAudio.play().catch(() => {});
+  } catch {
+    // A failed sound must leave the puzzle playable.
+  }
+}
+
+function neighbors(index, size = width) {
+  return [
+    index % size > 0 ? index - 1 : -1,
+    index % size < size - 1 ? index + 1 : -1,
+    index - size,
+    index + size,
+  ].filter(position => position >= 0 && position < size ** 2);
+}
+
+function shortestSolution(tiles, size) {
+  const positions = tiles.slice();
+  const cells = positions.map((_, index) => neighbors(index, size));
+  const distance = positions.map((_, goal) => positions.map((_, index) =>
+    Math.abs(index % size - goal % size) +
+      Math.abs(Math.floor(index / size) - Math.floor(goal / size))
+  ));
+  const initial = positions.reduce((sum, tile, index) => sum + (tile ? distance[tile - 1][index] : 0), 0);
+
+  // Manhattan distance never overestimates. Search in increasing cost bounds.
+  function search(gap, previous, remaining, heuristic) {
+    if (heuristic > remaining) return false;
+    if (heuristic === 0) return true;
+    for (const next of cells[gap]) {
+      if (next === previous) continue;
+      const tile = positions[next];
+      const costs = distance[tile - 1];
+      positions[gap] = tile;
+      positions[next] = 0;
+      const solved = search(next, gap, remaining - 1, heuristic - costs[next] + costs[gap]);
+      positions[next] = tile;
+      positions[gap] = 0;
+      if (solved) return true;
+    }
+    return false;
+  }
+
+  const gap = positions.indexOf(0);
+  // Each move changes the Manhattan total by one, so opposite parity is impossible.
+  for (let bound = initial; ; bound += 2) {
+    if (search(gap, -1, bound, initial)) return bound;
+  }
+}
+
+function showResults(duration) {
+  const seconds = Math.floor(duration / 1000);
+  const minutes = Math.floor(seconds / 60);
+  const accuracy = (100 * optimalMoves / moves).toFixed(1).replace(/\.0$/, '');
+  document.querySelector('#accuracy').textContent = accuracy + '%';
+  document.querySelector('#optimal').textContent = optimalMoves;
+  document.querySelector('#used').textContent = moves;
+  document.querySelector('#elapsed').textContent = minutes + ':' + String(seconds % 60).padStart(2, '0');
+  dailyResult.hidden = !dailyDate;
+  if (dailyDate) {
+    const medal = moves === optimalMoves ? 'Gold · ' : '';
+    dailyResult.textContent = `${medal}Daily Puzzle · Best: ${dailyBest.moves} moves`;
+  }
+  intro.hidden = true;
+  game.hidden = true;
+  results.hidden = false;
+  resultTitle.focus();
+}
+
+function swap(first, second) {
+  [tiles[first], tiles[second]] = [tiles[second], tiles[first]];
+}
+
+function isSolved() {
+  return tiles.every((tile, index) => tile === solution[index]);
+}
+
+function positionTiles() {
+  const available = neighbors(tiles.indexOf(0));
+  tiles.forEach((tile, index) => {
+    const cell = tileElements[tile];
+    cell.style.gridRowStart = Math.floor(index / width) + 1;
+    cell.style.gridColumnStart = index % width + 1;
+    if (tile) cell.dataset.movable = !won && available.includes(index);
+  });
+  counter.textContent = moves + (moves === 1 ? ' move' : ' moves');
+}
+
+function render() {
+  touchTap = undefined;
+  tileElements = Array.from({ length: solution.length }, (_, tile) => {
+    const cell = document.createElement(tile ? 'button' : 'div');
+    if (!tile) {
+      cell.className = 'empty';
+      cell.setAttribute('aria-label', 'Empty square');
+      cell.setAttribute('role', 'img');
+      return cell;
+    }
+    cell.type = 'button';
+    cell.className = 'tile';
+    const number = document.createElement('span');
+    number.className = 'tile-number';
+    number.textContent = tile;
+    cell.append(number);
+    cell.dataset.tile = tile;
+    if (dailyDate || puzzleMode === 'picture') {
+      const position = tile - 1;
+      const step = 100 / (width - 1);
+      cell.style.setProperty('--tile-x', `${(position % width) * step}%`);
+      cell.style.setProperty('--tile-y', `${Math.floor(position / width) * step}%`);
+    }
+    return cell;
+  });
+  positionTiles();
+  board.replaceChildren(...tiles.map(tile => tileElements[tile]));
+}
+
+board.addEventListener('touchstart', event => {
+  touchTap = undefined;
+  const cell = event.target.closest('.tile');
+  if (!cell || event.touches.length !== 1) return;
+  const { identifier, clientX, clientY } = event.changedTouches[0];
+  touchTap = { cell, identifier, clientX, clientY };
+  if (cell.dataset.movable === 'true') warmSound();
+}, { passive: true });
+
+board.addEventListener('touchcancel', () => { touchTap = undefined; });
+board.addEventListener('touchend', event => {
+  if (!touchTap) return;
+  const { cell, identifier, clientX, clientY } = touchTap;
+  const released = Array.from(event.changedTouches).find(touch => touch.identifier === identifier);
+  if (!released) return;
+  touchTap = undefined;
+  if (event.cancelable) event.preventDefault();
+  // Some browsers or wrappers still send a compatibility click after a touch.
+  ignoreClicksUntil = performance.now() + 700;
+  if (Math.hypot(released.clientX - clientX, released.clientY - clientY) > 12) return;
+  move(tiles.indexOf(Number(cell.dataset.tile)));
+}, { passive: false });
+
+board.addEventListener('pointerdown', event => {
+  if (event.pointerType === 'mouse' && !event.sourceCapabilities?.firesTouchEvents) {
+    ignoreClicksUntil = 0;
+  }
+});
+
+board.addEventListener('click', event => {
+  const cell = event.target.closest('.tile');
+  if (!cell) return;
+  const followsTouch = performance.now() < ignoreClicksUntil;
+  if (followsTouch && (event.detail || event.sourceCapabilities?.firesTouchEvents)) return;
+  move(tiles.indexOf(Number(cell.dataset.tile)));
+});
+
+function move(index) {
+  const gap = tiles.indexOf(0);
+  if (pausedAt !== null || won || !neighbors(gap).includes(index)) return;
+  const moved = tileElements[tiles[index]];
+  const animate = !reducedMotion.matches;
+  playSlide();
+  const origin = animate ? moved.getBoundingClientRect() : null;
+  moved.classList.remove('sliding');
+  swap(gap, index);
+  moves++;
+  won = isSolved();
+  positionTiles();
+  if (animate) {
+    const destination = moved.getBoundingClientRect();
+    moved.style.setProperty('--slide-x', `${origin.left - destination.left}px`);
+    moved.style.setProperty('--slide-y', `${origin.top - destination.top}px`);
+    moved.classList.add('sliding');
+  }
+  if (won) {
+    const duration = performance.now() - startedAt;
+    recordSolve(duration);
+    if (dailyDate) dailyBest = saveDailyBest(duration);
+    else completedRegularPuzzles++;
+    resultTimeout = setTimeout(() => showResults(duration), reducedMotion.matches ? 0 : 150);
+  }
+}
+
+function nextArtwork() {
+  if (remainingArtwork.length === 0) {
+    remainingArtwork = artwork.map((_, index) => index);
+    for (let index = remainingArtwork.length - 1; index > 0; index--) {
+      const other = Math.floor(Math.random() * (index + 1));
+      [remainingArtwork[index], remainingArtwork[other]] = [remainingArtwork[other], remainingArtwork[index]];
+    }
+    const final = remainingArtwork.length - 1;
+    if (remainingArtwork[final] === lastArtwork) {
+      const other = Math.floor(Math.random() * final);
+      [remainingArtwork[final], remainingArtwork[other]] = [remainingArtwork[other], remainingArtwork[final]];
+    }
+  }
+  lastArtwork = remainingArtwork.pop();
+  try {
+    localStorage.setItem(rotationKey, JSON.stringify({ remainingArtwork, lastArtwork }));
+  } catch {
+    // Continue rotating artwork in memory when storage is unavailable.
+  }
+  return artwork[lastArtwork];
+}
+
+async function loadArtwork() {
+  delete board.dataset.picture;
+  openPreview.hidden = true;
+  tileNumbers.hidden = true;
+  if (!dailyDate && puzzleMode !== 'picture') return true;
+  const { file, alt } = dailyDate
+    ? artwork[dayNumber(dailyDate) % artwork.length]
+    : nextArtwork();
+  referenceImage.alt = alt;
+  referenceImage.src = `images/${file}.webp`;
+  try {
+    await referenceImage.decode();
+    board.style.setProperty('--art', `url("images/${file}.webp")`);
+    board.dataset.picture = '';
+    openPreview.hidden = false;
+    tileNumbers.hidden = false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+openPreview.addEventListener('click', () => preview.showModal());
+tileNumbers.addEventListener('click', () => {
+  const enabled = board.toggleAttribute('data-tile-numbers');
+  tileNumbers.setAttribute('aria-pressed', String(enabled));
+});
+
+function generatePuzzle(solution, size, depth, minimum, seed) {
+  // A seeded shuffle gives every player the same daily board in every browser.
+  const random = seed === null || seed === undefined ? Math.random : () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  let tiles, optimalMoves;
+  do {
+    tiles = [...solution];
+    let gap = tiles.indexOf(0);
+    let previous = -1;
+    const steps = depth + Math.floor(random() * 4);
+    for (let step = 0; step < steps; step++) {
+      const choices = neighbors(gap, size).filter(index => index !== previous);
+      const next = choices[Math.floor(random() * choices.length)];
+      [tiles[gap], tiles[next]] = [tiles[next], tiles[gap]];
+      previous = gap;
+      gap = next;
+    }
+    optimalMoves = shortestSolution(tiles, size);
+  } while (optimalMoves < minimum);
+  return { tiles, optimalMoves };
+}
+
+async function preparePuzzle() {
+  const inputs = [solution, width, shuffleSteps[width], minimumDistance[width], dailyDate ? dayNumber(dailyDate) : null];
+  let worker, url;
+  try {
+    const script = `${neighbors}
+${shortestSolution}
+${generatePuzzle}
+
+      self.onmessage = event => self.postMessage(generatePuzzle(...event.data));`;
+    url = URL.createObjectURL(new Blob([script], { type: 'text/javascript' }));
+    worker = new Worker(url);
+    return await new Promise((resolve, reject) => {
+      worker.onmessage = event => resolve(event.data);
+      worker.onerror = reject;
+      worker.postMessage(inputs);
+    });
+  } catch {
+    // Give the loading screen time to paint if workers are unavailable.
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    return generatePuzzle(...inputs);
+  } finally {
+    worker?.terminate();
+    if (url) URL.revokeObjectURL(url);
+  }
+}
+
+async function newPuzzle() {
+  if (!loading.hidden) return;
+  clearTimeout(resultTimeout);
+  game.hidden = true;
+  results.hidden = true;
+  intro.hidden = true;
+  loading.hidden = false;
+  document.querySelector('#loading-message').textContent = 'Preparing your puzzle…';
+  loading.focus();
+  const [puzzle, pictureReady] = await Promise.all([preparePuzzle(), loadArtwork()]);
+  ({ tiles, optimalMoves } = puzzle);
+  moves = 0;
+  won = false;
+  instructionsForBoard(pictureReady && (dailyDate || puzzleMode === 'picture'));
+  status.textContent = pictureReady ? instructions : 'The picture could not load. You can still solve this puzzle with numbers.';
+  render();
+  loading.hidden = true;
+  game.hidden = false;
+  if (audioContext?.state === 'running') warmSound();
+  startedAt = performance.now();
+  if (pausedAt !== null) pausedAt = startedAt;
+  gamePix?.lifecycle?.gameStart();
+  back.focus();
+}
+
+function readStatistics() {
+  let saved;
+  try {
+    saved = JSON.parse(localStorage.getItem(statisticsKey));
+  } catch {
+    // Keep statistics in memory if storage is unavailable.
+  }
+  const validTime = value => Number.isFinite(value) && value >= 0 ? value : null;
+  const count = value => Number.isSafeInteger(value) && value >= 0 ? value : 0;
+  const sizes = Object.fromEntries(boardSizes.map(size => {
+    const entry = saved?.sizes?.[size];
+    const solves = count(entry?.solves);
+    return [size, {
+      solves,
+      perfect: Math.min(solves, count(entry?.perfect)),
+      fastest: validTime(entry?.fastest),
+    }];
+  }));
+  let dailyDays = saved?.dailyDays;
+  if (!Array.isArray(dailyDays)) {
+    dailyDays = [];
+    try {
+      const best = JSON.parse(localStorage.getItem(dailyBestKey));
+      if (best?.date) dailyDays.push(dayNumber(best.date));
+    } catch {
+      // Older versions only tracked the last saved Daily Puzzle result.
+    }
+  }
+  return { sizes, fastestDaily: validTime(saved?.fastestDaily), dailyDays: [...new Set(dailyDays.filter(Number.isSafeInteger))] };
+}
+
+function recordSolve(duration) {
+  const row = solveStatistics.sizes[width];
+  row.solves++;
+  row.fastest = Math.min(row.fastest ?? Infinity, duration);
+  if (moves === optimalMoves) {
+    row.perfect++;
+  }
+  if (dailyDate) {
+    const day = dayNumber(dailyDate);
+    if (!solveStatistics.dailyDays.includes(day)) solveStatistics.dailyDays.push(day);
+    solveStatistics.fastestDaily = Math.min(solveStatistics.fastestDaily ?? Infinity, duration);
+  }
+  try {
+    localStorage.setItem(statisticsKey, JSON.stringify(solveStatistics));
+  } catch {
+    // The current visit still shows its recorded solves.
+  }
+}
+
+function dailyStreaks(days, currentDay) {
+  let lastDay, streak = 0, longest = 0;
+  for (const day of [...days].sort((first, second) => first - second)) {
+    if (day > currentDay) break;
+    streak = day === lastDay + 1 ? streak + 1 : 1;
+    longest = Math.max(longest, streak);
+    lastDay = day;
+  }
+  return { current: lastDay >= currentDay - 1 ? streak : 0, longest };
+}
+
+function showStatistics() {
+  const time = duration => duration === null ? '—' : `${(duration / 1000).toFixed(2)} s`;
+  statisticsRows.replaceChildren(...boardSizes.map(size => {
+    const { solves, perfect, fastest } = solveStatistics.sizes[size];
+    const row = document.createElement('tr');
+    const label = document.createElement('th');
+    label.scope = 'row';
+    label.textContent = `${size}×${size}`;
+    row.append(label);
+    for (const value of [solves, perfect, time(fastest)]) {
+      const cell = document.createElement('td');
+      cell.textContent = value;
+      row.append(cell);
+    }
+    return row;
+  }));
+  document.querySelector('#fastest-daily').textContent = time(solveStatistics.fastestDaily);
+  const { current, longest } = dailyStreaks(solveStatistics.dailyDays, dayNumber(today()));
+  document.querySelector('#current-streak').textContent = current + (current === 1 ? ' day' : ' days');
+  document.querySelector('#longest-streak').textContent = longest + (longest === 1 ? ' day' : ' days');
+  home.hidden = true;
+  openSettings.hidden = true;
+  intro.hidden = true;
+  statistics.hidden = false;
+  statisticsTitle.focus();
+}
+
+openStatistics.addEventListener('click', showStatistics);
+document.querySelector('#statistics-back').addEventListener('click', () => {
+  statistics.hidden = true;
+  home.hidden = false;
+  openSettings.hidden = false;
+  intro.hidden = false;
+  refreshDailyButton();
+  openStatistics.focus();
+});
+
+function today() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function dayNumber(date) {
+  return Math.floor(Date.parse(date) / 86400000);
+}
+
+function readDailyBest(date) {
+  try {
+    const best = JSON.parse(localStorage.getItem(dailyBestKey));
+    if (best?.date === date && Number.isFinite(best.moves) && Number.isFinite(best.duration)) return best;
+  } catch {
+    // A daily puzzle is available even when storage is unavailable.
+  }
+  return null;
+}
+
+function saveDailyBest(duration) {
+  const previous = readDailyBest(dailyDate);
+  if (previous && (previous.moves < moves || (previous.moves === moves && previous.duration <= duration))) return previous;
+  const best = { date: dailyDate, moves, duration };
+  try {
+    localStorage.setItem(dailyBestKey, JSON.stringify(best));
+  } catch {
+    // The current result remains visible without persistent storage.
+  }
+  return best;
+}
+
+function refreshDailyButton() {
+  const best = readDailyBest(today());
+  dailyHomeBest.textContent = best ? `Best: ${best.moves} moves` : `${dailySize} × ${dailySize} picture`;
+}
+
+function startPuzzle(button, size, date = null) {
+  if (!loading.hidden) return;
+  warmSound();
+  selected = button;
+  dailyDate = date;
+  width = size;
+  title.dataset.size = size;
+  solution = Array.from({ length: width ** 2 }, (_, index) => (index + 1) % (width ** 2));
+  board.style.setProperty('--width', width);
+  board.setAttribute('aria-label', `${width} by ${width} sliding puzzle`);
+  shuffle.textContent = dailyDate ? 'Restart daily' : 'New puzzle';
+  home.hidden = true;
+  openSettings.hidden = true;
+  newPuzzle();
+}
+
+home.querySelectorAll('.difficulty').forEach(button => {
+  button.addEventListener('click', () => startPuzzle(button, Number(button.dataset.size)));
+});
+dailyButton.addEventListener('click', () => startPuzzle(dailyButton, dailySize, today()));
+refreshDailyButton();
+
+function instructionsForBoard(isPicture) {
+  intro.hidden = false;
+  intro.textContent = dailyDate && isPicture
+    ? `Daily Puzzle · ${dailyDate} (UTC). Rebuild the picture.`
+    : isPicture
+    ? 'Rebuild the picture with the empty square at the bottom right.'
+    : `Put tiles 1–${solution.length - 1} in order, with the gap at the bottom right.`;
+}
+
+function showHome() {
+  delete title.dataset.size;
+  clearTimeout(resultTimeout);
+  results.hidden = true;
+  game.hidden = true;
+  home.hidden = false;
+  openSettings.hidden = false;
+  intro.hidden = false;
+  intro.textContent = homeIntro;
+  refreshDailyButton();
+  selected.focus();
+}
+
+async function leaveResults(next) {
+  if (results.hidden || pausedAt !== null || resultActionPending) return;
+  const adDue = gamePixReady && !dailyDate && completedRegularPuzzles > 0 &&
+    completedRegularPuzzles % solvesPerAd === 0 && typeof gamePix.ads?.interstitial === 'function';
+  if (adDue) {
+    resultActionPending = true;
+    resultHome.disabled = true;
+    playAgain.disabled = true;
+    try {
+      const response = await gamePix.ads.interstitial();
+      adTestStatus.textContent = response.success ? 'Test ad completed.' : (response.message || 'No test ad was shown.');
+    } catch {
+      adTestStatus.textContent = 'GamePix could not show the test ad.';
+    } finally {
+      resultHome.disabled = false;
+      playAgain.disabled = false;
+      resultActionPending = false;
+    }
+  }
+  if (!gamePixReady) adTestStatus.textContent = 'The GamePix SDK did not load.';
+  next();
+}
+
+back.addEventListener('click', showHome);
+resultHome.addEventListener('click', () => leaveResults(showHome));
+playAgain.addEventListener('click', () => leaveResults(newPuzzle));
+
+function updateSettings() {
+  mode.value = puzzleMode;
+  sound.textContent = soundEnabled ? 'On' : 'Off';
+  sound.setAttribute('aria-pressed', String(soundEnabled));
+  const name = themes[themeIndex];
+  document.documentElement.dataset.theme = name.toLowerCase();
+  theme.textContent = name;
+}
+
+try {
+  const saved = JSON.parse(localStorage.getItem(preferenceKey));
+  if (saved) {
+    soundEnabled = saved.soundEnabled !== false;
+    puzzleMode = saved.puzzleMode === 'numbers' ? 'numbers' : 'picture';
+    themeIndex = Math.max(0, themes.indexOf(saved.theme));
+  }
+} catch {
+  // Settings still work for this visit when storage is unavailable.
+}
+updateSettings();
+
+try {
+  const saved = JSON.parse(localStorage.getItem(rotationKey));
+  const validIndex = index => Number.isInteger(index) && index >= 0 && index < artwork.length;
+  if (saved && validIndex(saved.lastArtwork) && Array.isArray(saved.remainingArtwork) &&
+      saved.remainingArtwork.every(index => validIndex(index) && index !== saved.lastArtwork) &&
+      new Set(saved.remainingArtwork).size === saved.remainingArtwork.length) {
+    remainingArtwork = saved.remainingArtwork;
+    lastArtwork = saved.lastArtwork;
+  }
+} catch {
+  // Start with a fresh rotation when storage is unavailable or unreadable.
+}
+
+function saveSettings() {
+  updateSettings();
+  try {
+    localStorage.setItem(preferenceKey, JSON.stringify({ soundEnabled, theme: themes[themeIndex], puzzleMode }));
+  } catch {
+    // The current game retains the preferences in memory.
+  }
+}
+
+openSettings.addEventListener('click', () => settings.showModal());
+sound.addEventListener('click', () => {
+  soundEnabled = !soundEnabled;
+  if (soundEnabled) warmSound();
+  else soundRequest++;
+  if (woodVolume) woodVolume.gain.value = Number(soundEnabled && pausedAt === null);
+  if (!soundEnabled) fallbackAudio?.pause();
+  saveSettings();
+});
+theme.addEventListener('click', () => {
+  themeIndex = (themeIndex + 1) % themes.length;
+  saveSettings();
+});
+
+mode.addEventListener('change', () => {
+  puzzleMode = mode.value;
+  saveSettings();
+});
+
+shuffle.addEventListener('click', newPuzzle);
+document.addEventListener('keydown', event => {
+  const offsets = { ArrowUp: width, ArrowDown: -width, ArrowLeft: 1, ArrowRight: -1 };
+  if (pausedAt !== null || game.hidden || settings.open || preview.open || !Object.hasOwn(offsets, event.key) || event.ctrlKey || event.metaKey || event.altKey) return;
+  event.preventDefault();
+  move(tiles.indexOf(0) + offsets[event.key]);
+});
+function updatePause() {
+  const shouldPause = platformPaused || document.hidden;
+  if (shouldPause === (pausedAt !== null)) return;
+  if (shouldPause) {
+    pausedAt = performance.now();
+    touchTap = undefined;
+    soundRequest++;
+    fallbackAudio?.pause();
+  } else {
+    if (!game.hidden && !won) startedAt += performance.now() - pausedAt;
+    pausedAt = null;
+  }
+  if (woodVolume) woodVolume.gain.value = Number(!shouldPause && soundEnabled);
+  playArea.inert = shouldPause;
+  pauseScreen.hidden = !shouldPause;
+  document.documentElement.toggleAttribute('data-gamepix-paused', shouldPause);
+}
+
+gamePix?.events?.on('pause', () => { platformPaused = true; updatePause(); });
+gamePix?.events?.on('resume', () => { platformPaused = false; updatePause(); });
+document.addEventListener('visibilitychange', updatePause);
+
+async function bootGamePix() {
+  try {
+    gamePix?.lifecycle?.loading(100);
+    if (gamePix?.lifecycle?.loaded) {
+      await gamePix.lifecycle.loaded();
+      gamePixReady = true;
+    }
+  } catch {
+    // Allow standalone play when the Player handshake is unavailable.
+  }
+  loading.hidden = true;
+  home.hidden = false;
+  // Start on an eligible results screen without recording a completion.
+  home.hidden = true;
+  selected = home.querySelector('.difficulty');
+  width = Number(selected.dataset.size);
+  title.dataset.size = width;
+  solution = Array.from({ length: width ** 2 }, (_, index) => (index + 1) % (width ** 2));
+  board.style.setProperty('--width', width);
+  board.setAttribute('aria-label', `${width} by ${width} sliding puzzle`);
+  moves = optimalMoves = 16;
+  won = true;
+  completedRegularPuzzles = solvesPerAd;
+  showResults(24000);
+  updatePause();
+}
+bootGamePix();
+</script>
+</html>
